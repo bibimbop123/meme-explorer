@@ -590,10 +590,19 @@ match: memory of a specific user, compounding over time.
   no way to verify actually runs in production. Logged dwell time via
   `AppLogger.info` instead (`routes/memes.rb`'s `/api/skip-meme`) so
   it's real, inspectable data from day one, without a live-migration
-  leap of faith. The honest state: dwell time is now captured, not yet
-  acted on - the schema/weighting work is a well-scoped follow-up once
-  there's enough logged data to calibrate against, not an open-ended
-  unknown anymore.
+  leap of faith. ~~The honest state: dwell time is now captured, not yet
+  acted on~~ **Update (Dec 5, 2026): dwell time is now acted on.**
+  `EngagementService.track_skip` accepts `dwell_ms:` and modulates the
+  skip penalty through it: a sub-1.5s skip doubles the penalty (-0.10),
+  1.5s-8s keeps the base -0.05, and a skip after >8s of lingering
+  applies no preference penalty at all ("done with this one" ≠ "dislike
+  this subreddit"). Implausible values (<0, >10min, non-numeric) fall
+  back to the base penalty. Thresholds remain stated, conservative
+  design choices — the logged `[SKIP] dwell_ms=...` data is now the
+  calibration source for revisiting them, which was the whole point of
+  logging first. The schema-migration half (persisting raw dwell per
+  activity row) is still open but no longer blocks anything: the signal
+  reaches `preference_score` without it.
 
   All three signal sources named in this roadmap item's original wording
   (likes, saves, skips - plus dwell time, added to the wording along the

@@ -169,18 +169,13 @@ module Routes
           subreddit = data['subreddit'] || params[:subreddit]
           dwell_ms = data['dwell_ms'] || params[:dwell_ms]
 
-          # ROADMAP.md Phase 1's "dwell time" signal: captured and logged
-          # for observability (queryable via log aggregation/AppLogger's
-          # backend) rather than added as a new meme_activity_log column
-          # in this pass - the real schema has no dwell_ms column, and
-          # adding one is a live migration this session has no way to
-          # verify actually ran in production, unlike every other change
-          # here (all tested against the real, already-existing schema).
-          # `EngagementService.track_skip` doesn't use dwell_ms for
-          # preference weighting yet either - see
-          # public/js/modules/meme-navigation.js#trackSkip's own comment
-          # for why that's a deliberate "capture first, calibrate once
-          # there's real data" choice, not an oversight.
+          # ROADMAP.md Phase 1's "dwell time" signal: logged for
+          # observability AND threaded into EngagementService.track_skip,
+          # which uses it to modulate the preference-score penalty (a
+          # sub-1.5s skip counts double; a skip after >8s of lingering
+          # applies no penalty at all - see track_skip's own comment for
+          # the calibration rationale and why the thresholds are stated,
+          # conservative design choices).
           if dwell_ms
             AppLogger.info("[SKIP] dwell_ms=#{dwell_ms} subreddit=#{subreddit} user_id=#{current_user_id || 'anonymous'}")
           end
@@ -188,7 +183,8 @@ module Routes
           result = EngagementService.track_skip(
             user_id: current_user_id,
             subreddit: subreddit,
-            db: ::DB
+            db: ::DB,
+            dwell_ms: dwell_ms.is_a?(Numeric) ? dwell_ms : (Float(dwell_ms) rescue nil)
           )
 
           result.to_json

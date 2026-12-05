@@ -275,7 +275,7 @@ class EngagementService
     # reconnected it" fix like the rest of this session's personalization
     # work.
     #
-    # Deliberately small penalty (-0.05, vs. a like's +0.2/save's +0.3):
+    # Deliberately small penalty (base -0.05, vs. a like's +0.2/save's +0.3):
     # scrolling past one meme in a subreddit a user otherwise likes is
     # weak, noisy signal (could be "not in the mood right now", not "I
     # dislike this subreddit") - a harsh penalty would make one skip undo
@@ -284,21 +284,61 @@ class EngagementService
     # by bump_subreddit_preference (never zero/negative). This is a
     # genuine, stated design choice pending real usage data, exactly like
     # the like/save weights above - not a proven-optimal number.
+    #
+    # `dwell_ms` (now actually captured by the client - see
+    # public/js/modules/meme-navigation.js#trackSkip and
+    # routes/memes.rb's /api/skip-meme) modulates that base penalty:
+    # - very short dwell (< 1.5s): the user rejected the meme almost on
+    #   sight - a stronger "not interested" signal than an ambiguous skip,
+    #   so the penalty doubles (-0.10).
+    # - mid dwell (1.5s-8s): the plain skip case, unchanged base -0.05.
+    # - long dwell (> 8s): the user lingered - navigating away afterward
+    #   is "done with this one", not "dislike this subreddit", so no
+    #   preference penalty is applied at all (the skip is still tracked
+    #   for metrics; only the preference write is skipped).
+    # Thresholds are a stated, conservative design choice in the same
+    # sense as the like/save weights - the logged [SKIP] dwell_ms data
+    # (routes/memes.rb) is the calibration source for revisiting them,
+    # exactly as ROADMAP.md's dwell-time item demanded before wiring this
+    # in. Non-numeric/implausible dwell values (< 0, > 10 minutes - clock
+    # skew or a tab left open) fall back to the base -0.05 rather than
+    # being trusted.
     # @param user_id [Integer] User performing the action (no-op if nil -
     #   skip signal for anonymous sessions isn't tracked, same as likes)
     # @param subreddit [String] Subreddit of the skipped meme
+    # @param dwell_ms [Numeric, nil] Time the meme was on screen before
+    #   the user navigated away, in milliseconds (nil = unknown, treated
+    #   as the mid-dwell base case)
     # @param db [SQLite3::Database] Database connection
     # @return [Hash] Result with success status
-    def track_skip(user_id:, subreddit:, db: nil)
+    def track_skip(user_id:, subreddit:, db: nil, dwell_ms: nil)
       db ||= defined?(DB) ? ::DB : nil
       return { success: false, error: 'Database not available' } unless db
       return { success: true, skipped: false } unless user_id && subreddit
 
-      bump_subreddit_preference(user_id, subreddit, db, increment: -0.05)
+      increment = skip_increment_for(dwell_ms)
+      bump_subreddit_preference(user_id, subreddit, db, increment: increment) unless increment.zero?
       { success: true, skipped: true }
     rescue => e
       AppLogger.error("❌ [ENGAGEMENT] Error tracking skip: #{e.message}")
       { success: false, error: e.message }
+    end
+
+    # Map a skip's dwell time onto its preference-score increment (see
+    # track_skip's comment for the calibration rationale).
+    DWELL_FAST_SKIP_MS = 1_500
+    DWELL_LONG_DWELL_MS = 8_000
+    DWELL_MAX_PLAUSIBLE_MS = 600_000
+    SKIP_BASE_INCREMENT = -0.05
+    SKIP_FAST_INCREMENT = -0.10
+
+    def skip_increment_for(dwell_ms)
+      return SKIP_BASE_INCREMENT unless dwell_ms.is_a?(Numeric)
+      return SKIP_BASE_INCREMENT if dwell_ms.negative? || dwell_ms > DWELL_MAX_PLAUSIBLE_MS
+      return SKIP_FAST_INCREMENT if dwell_ms < DWELL_FAST_SKIP_MS
+      return 0.0 if dwell_ms > DWELL_LONG_DWELL_MS
+
+      SKIP_BASE_INCREMENT
     end
 
     # Get comprehensive engagement stats for a user
