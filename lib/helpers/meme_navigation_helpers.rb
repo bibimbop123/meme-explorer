@@ -355,6 +355,18 @@ def report_broken_image(url)
       "INSERT INTO broken_images (url, failure_count) VALUES (?, 1) ON CONFLICT(url) DO UPDATE SET failure_count = broken_images.failure_count + 1, last_failed_at = CURRENT_TIMESTAMP",
       [url]
     )
+    # SimpleMemeSelector.broken_urls_set memoizes the failure_count >= 2
+    # exclusion set for 60s (single-worker in-process cache); bust it on
+    # every report so a meme crossing the threshold is excluded from
+    # selection immediately rather than up to a minute later. Guarded:
+    # a bust failure must never break broken-image reporting itself.
+    if defined?(MemeExplorer::SimpleMemeSelector)
+      begin
+        MemeExplorer::SimpleMemeSelector.bust_broken_urls_cache!
+      rescue => bust_error
+        AppLogger.warn("broken-URLs cache bust failed: #{bust_error.message}")
+      end
+    end
   rescue => e
     AppLogger.error("Error tracking broken image: #{e.message}")
   end

@@ -210,6 +210,12 @@ RSpec.configure do |config|
         warn "Test Redis cleanup warning (non-fatal): #{e.message}"
       end
     end
+
+    # SimpleMemeSelector memoizes its broken-URLs exclusion set in-process
+    # for 60s - bust it per example for the same isolation reason as the
+    # Redis sweep above, or whichever file populated it first would "win"
+    # for later files that insert their own broken_images rows.
+    MemeExplorer::SimpleMemeSelector.bust_broken_urls_cache! if defined?(MemeExplorer::SimpleMemeSelector)
   end
 
   # Clean up database between tests

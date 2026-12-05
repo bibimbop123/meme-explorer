@@ -201,7 +201,19 @@ module MemeExplorer
       def select_random_meme(memes, session_id:, preferences: {}, **_opts)
         select(memes, session_id, preferences)
       end
-      
+
+      # Called by report_broken_image (lib/helpers/meme_navigation_helpers.rb)
+      # on every broken-image report, so the 60s broken_urls_set memo below
+      # never delays exclusion of a meme that just crossed the
+      # failure_count >= 2 threshold. Public for that caller; not part of
+      # the selection API.
+      def bust_broken_urls_cache!
+        broken_urls_cache_mutex.synchronize do
+          @broken_urls_cache = nil
+          @broken_urls_cache_at = nil
+        end
+      end
+
       private
 
       # Does this pool actually carry likes/views data worth weighting on?
@@ -236,13 +248,42 @@ module MemeExplorer
         {}
       end
 
+      # SelectionBenchmark (production /metrics, Dec 5, 2026) showed the
+      # :selection stage dominating end-to-end /random latency (p95 142ms
+      # of 154ms total). The biggest avoidable per-request cost inside it
+      # was this query: a full broken_images scan on EVERY selection, even
+      # though the table changes only when report_broken_image runs (rare -
+      # prod broken_images_count was 0 at the time). Memoized in-process
+      # with a 60s TTL - safe under this app's documented single-Puma-worker
+      # design (config/puma.rb, ARCHITECTURE.md), and 60s of staleness here
+      # only means a newly-reported-broken meme might be served for up to a
+      # minute longer. Busted eagerly by .bust_broken_urls_cache! when a
+      # report crosses the failure_count >= 2 threshold. Fails safe to an
+      # empty Set (no filtering) on any DB error - must never break the
+      # core selection loop.
+      BROKEN_URLS_CACHE_TTL = 60
+
+      # Called by report_broken_image via the public wrapper above.
+      def broken_urls_cache_mutex
+        @broken_urls_cache_mutex ||= Mutex.new
+      end
+
       def broken_urls_set
         return Set.new unless defined?(DB) && DB
 
-        rows = DB.execute("SELECT url FROM broken_images WHERE failure_count >= 2")
-        rows.each_with_object(Set.new) do |row, set|
-          url = (row['url'] || row[:url]).to_s
-          set.add(url) unless url.empty?
+        now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        broken_urls_cache_mutex.synchronize do
+          if @broken_urls_cache && (now - @broken_urls_cache_at) < BROKEN_URLS_CACHE_TTL
+            return @broken_urls_cache
+          end
+
+          rows = DB.execute("SELECT url FROM broken_images WHERE failure_count >= 2")
+          @broken_urls_cache = rows.each_with_object(Set.new) do |row, set|
+            url = (row['url'] || row[:url]).to_s
+            set.add(url) unless url.empty?
+          end
+          @broken_urls_cache_at = now
+          @broken_urls_cache
         end
       rescue => e
         AppLogger.warn("[SimpleMemeSelector] broken_urls_set failed: #{e.message}") if defined?(AppLogger)
