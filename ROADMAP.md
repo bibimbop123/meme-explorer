@@ -386,7 +386,10 @@ mistake:
   calls `erb :saved_memes` but no `views/saved_memes.erb` exists (would
   500 on every real request) - a real pre-existing bug, but out of scope
   for ad work; noted here rather than silently fixed alongside an
-  unrelated change.
+  unrelated change. **Re-checked Dec 5, 2026: this claim is stale** -
+  `routes/personalization.rb` no longer calls `erb :saved_memes`
+  anywhere (it renders only `feed_preferences_empty` and
+  `taste_evolution`, and both views exist). No bug here anymore.
 - Added ads to the remaining real, reachable, content-bearing pages that
   had none: `views/category.erb` (hero + in-feed native + anchor, gated on
   `should_show_ads_for_content?`), `views/profile.erb` (hero, gated on

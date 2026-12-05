@@ -38,6 +38,13 @@ end
 
 # Unified Navigation with Intelligent Pool + Spaced Repetition
 # Consolidates navigate_meme and navigate_meme_v3 into single optimized method
+#
+# STATUS (Dec 5, 2026): ORPHANED - nothing in the live app calls this
+# (confirmed by grep). Live /random traffic goes through
+# routes/random_meme.rb -> SimpleMemeSelector.select instead, which now
+# applies per-user subreddit preference weighting directly at selection
+# time. Kept per ROADMAP.md as a tested candidate for a future pool-level
+# personalization pass; treat as reference code, not active behavior.
 def navigate_meme_unified(direction: "next")
   user_id = session[:user_id]
   
