@@ -83,8 +83,7 @@ RSpec.describe EngagementService do
   describe 'subreddit preference tracking (Phase 1 personalization)' do
     def create_user(email)
       hashed = BCrypt::Password.create("testpass123")
-      DB.execute("INSERT INTO users (email, password_hash) VALUES (?, ?)", [email, hashed])
-      DB.last_insert_row_id
+      DB.last_insert_row_id("INSERT INTO users (email, password_hash) VALUES (?, ?)", [email, hashed])
     end
 
     it 'creates a preference row on a real like with a known subreddit' do
@@ -175,8 +174,7 @@ RSpec.describe EngagementService do
   describe '.track_skip (Phase 1 personalization - new capability)' do
     def create_user(email)
       hashed = BCrypt::Password.create("testpass123")
-      DB.execute("INSERT INTO users (email, password_hash) VALUES (?, ?)", [email, hashed])
-      DB.last_insert_row_id
+      DB.last_insert_row_id("INSERT INTO users (email, password_hash) VALUES (?, ?)", [email, hashed])
     end
 
     it 'decrements an existing preference_score by the skip penalty' do

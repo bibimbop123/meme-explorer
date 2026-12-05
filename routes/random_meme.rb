@@ -453,7 +453,11 @@ module Routes
         rescue => e
           AppLogger.error("❌ [/similar.json] Error: #{e.class}: #{e.message}")
           AppLogger.info("backtrace", lines: e.backtrace.first(5).join("\n"))
-          halt 500, { error: "Internal server error", message: e.message }.to_json
+          # Never ship e.message to the client (Dec 5, 2026 audit, Phase
+          # 1.2): PG error messages contain SQL text and table/column
+          # names - that's the schema, handed to whoever asks. The full
+          # detail is already in the logs above.
+          halt 500, { error: "Internal server error" }.to_json
         end
       end
       

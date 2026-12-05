@@ -11,11 +11,10 @@ require_relative '../spec_helper'
 RSpec.describe 'Routes: premium' do
   def create_user(email, premium_status: nil, premium_current_period_end: nil)
     hashed = BCrypt::Password.create("testpass123")
-    DB.execute(
+    DB.last_insert_row_id(
       "INSERT INTO users (email, password_hash, premium_status, premium_current_period_end) VALUES (?, ?, ?, ?)",
       [email, hashed, premium_status || 'none', premium_current_period_end]
     )
-    DB.last_insert_row_id
   end
 
   describe 'GET /premium' do

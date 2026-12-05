@@ -14,8 +14,7 @@ RSpec.describe RetentionService do
 
   def create_user(email)
     hashed = BCrypt::Password.create("testpass123")
-    db.execute("INSERT INTO users (email, password_hash) VALUES (?, ?)", [email, hashed])
-    db.last_insert_row_id
+    db.last_insert_row_id("INSERT INTO users (email, password_hash) VALUES (?, ?)", [email, hashed])
   end
 
   def log_activity(user_id, timestamp, url: "https://example.com/meme.jpg")

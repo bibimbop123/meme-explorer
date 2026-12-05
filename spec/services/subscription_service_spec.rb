@@ -12,11 +12,10 @@ require_relative '../spec_helper'
 RSpec.describe SubscriptionService do
   def create_user(email, premium_status: nil, premium_current_period_end: nil, stripe_customer_id: nil)
     hashed = BCrypt::Password.create("testpass123")
-    DB.execute(
+    DB.last_insert_row_id(
       "INSERT INTO users (email, password_hash, premium_status, premium_current_period_end, stripe_customer_id) VALUES (?, ?, ?, ?, ?)",
       [email, hashed, premium_status || 'none', premium_current_period_end, stripe_customer_id]
     )
-    DB.last_insert_row_id
   end
 
   describe '.migration_applied?' do

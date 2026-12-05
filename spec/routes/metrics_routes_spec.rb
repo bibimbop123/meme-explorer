@@ -27,11 +27,10 @@ describe "Metrics Routes" do
   describe "GET /metrics (with authentication)" do
     before(:each) do
       hashed = BCrypt::Password.create("testpass123")
-      DB.execute(
+      @user_id = DB.last_insert_row_id(
         "INSERT INTO users (email, password_hash) VALUES (?, ?)",
         ["metrics_test_user@example.com", hashed]
       )
-      @user_id = DB.last_insert_row_id
     end
 
     def authenticated_get(path)

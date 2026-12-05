@@ -58,21 +58,19 @@ class DBWrapper
 
   # Execute an INSERT and return the new row's id (like SQLite3's last_insert_rowid).
   # Appends RETURNING id to the statement if not already present.
-  def last_insert_row_id(sql = nil, params = [])
-    if sql
-      sql, params = expand_array_params(sql, params)
-      translated = translate_sql(sql)
-      translated += ' RETURNING id' unless translated =~ /RETURNING\s+id/i
-      @pool.with do |conn|
-        result = conn.exec_params(translated, params)
-        result.ntuples > 0 ? result[0]['id'].to_i : nil
-      end
-    else
-      # Legacy pattern: caller already ran execute(), now wants the id.
-      @pool.with do |conn|
-        result = conn.exec("SELECT lastval()")
-        result[0]['lastval'].to_i
-      end
+  #
+  # The sql argument is REQUIRED (Dec 5, 2026 audit): the previous no-arg
+  # "legacy" form ran `SELECT lastval()` on a possibly-DIFFERENT pooled
+  # connection than the INSERT - lastval() is per-session in PostgreSQL,
+  # so under concurrency it raised PG::Error or returned another
+  # sequence's value. A silent-wrong-answer API has no reason to exist.
+  def last_insert_row_id(sql, params = [])
+    sql, params = expand_array_params(sql, params)
+    translated = translate_sql(sql)
+    translated += ' RETURNING id' unless translated =~ /RETURNING\s+id/i
+    @pool.with do |conn|
+      result = conn.exec_params(translated, params)
+      result.ntuples > 0 ? result[0]['id'].to_i : nil
     end
   end
 

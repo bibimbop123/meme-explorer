@@ -287,8 +287,12 @@ METRICS = {
   # Request Lifecycle
   # -----------------------
   before do
-    @start_time = Time.now
-    @seen_memes = []
+    # Monotonic clock, not Time.now: wall-clock adjustments (NTP) would
+    # otherwise produce negative or inflated durations, and Time#to_i
+    # truncates to whole seconds - this metric previously reported
+    # "milliseconds" that were always a multiple of 1000 (Dec 5, 2026
+    # audit, Phase 1.3).
+    @start_monotonic = Process.clock_gettime(Process::CLOCK_MONOTONIC)
     
     # GAMIFICATION: Disabled during Elon audit - features removed for simplicity
     # Streak and level tracking removed along with GamificationHelpers
@@ -333,10 +337,10 @@ METRICS = {
   end
 
   after do
-    # Defensively calculate duration - handle nil @start_time
+    # Defensively calculate duration - handle nil @start_monotonic
     begin
-      if @start_time.is_a?(Time) && Time.now.is_a?(Time)
-        duration = ((Time.now.to_i - @start_time.to_i) * 1000).round(2)
+      if @start_monotonic.is_a?(Float)
+        duration = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - @start_monotonic) * 1000).round(2)
       else
         duration = 0
       end

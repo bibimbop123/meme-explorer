@@ -84,8 +84,7 @@ RSpec.describe 'Routes: memes' do
   describe 'POST /api/skip-meme' do
     it 'records a skip for a logged-in user and decrements their preference' do
       hashed = BCrypt::Password.create("testpass123")
-      DB.execute("INSERT INTO users (email, password_hash) VALUES (?, ?)", ["skip_route_1@example.com", hashed])
-      user_id = DB.last_insert_row_id
+      user_id = DB.last_insert_row_id("INSERT INTO users (email, password_hash) VALUES (?, ?)", ["skip_route_1@example.com", hashed])
       DB.execute(
         "INSERT INTO user_subreddit_preferences (user_id, subreddit, preference_score, times_liked) VALUES (?, ?, ?, ?)",
         [user_id, "funny", 1.5, 3]
@@ -114,8 +113,7 @@ RSpec.describe 'Routes: memes' do
 
     it 'accepts an optional dwell_ms field without error' do
       hashed = BCrypt::Password.create("testpass123")
-      DB.execute("INSERT INTO users (email, password_hash) VALUES (?, ?)", ["skip_route_3@example.com", hashed])
-      user_id = DB.last_insert_row_id
+      user_id = DB.last_insert_row_id("INSERT INTO users (email, password_hash) VALUES (?, ?)", ["skip_route_3@example.com", hashed])
       set_session(user_id: user_id)
 
       post '/api/skip-meme', { subreddit: 'funny', dwell_ms: 1500 }.to_json, { 'CONTENT_TYPE' => 'application/json' }
@@ -127,8 +125,7 @@ RSpec.describe 'Routes: memes' do
 
     it 'handles a malformed JSON body gracefully rather than 500ing' do
       hashed = BCrypt::Password.create("testpass123")
-      DB.execute("INSERT INTO users (email, password_hash) VALUES (?, ?)", ["skip_route_2@example.com", hashed])
-      user_id = DB.last_insert_row_id
+      user_id = DB.last_insert_row_id("INSERT INTO users (email, password_hash) VALUES (?, ?)", ["skip_route_2@example.com", hashed])
       set_session(user_id: user_id)
 
       post '/api/skip-meme', 'not valid json', { 'CONTENT_TYPE' => 'application/json' }

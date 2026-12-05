@@ -207,8 +207,7 @@ RSpec.describe MemeExplorer::SimpleMemeSelector do
   describe 'personalization via user_subreddit_preferences (Phase 1)' do
     def create_user(email)
       hashed = BCrypt::Password.create("testpass123")
-      DB.execute("INSERT INTO users (email, password_hash) VALUES (?, ?)", [email, hashed])
-      DB.last_insert_row_id
+      DB.last_insert_row_id("INSERT INTO users (email, password_hash) VALUES (?, ?)", [email, hashed])
     end
 
     describe '#subreddit_preferences_for' do
