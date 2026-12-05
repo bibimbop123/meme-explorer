@@ -58,21 +58,19 @@ class DBWrapper
 
   # Execute an INSERT and return the new row's id (like SQLite3's last_insert_rowid).
   # Appends RETURNING id to the statement if not already present.
-  def last_insert_row_id(sql = nil, params = [])
-    if sql
-      sql, params = expand_array_params(sql, params)
-      translated = translate_sql(sql)
-      translated += ' RETURNING id' unless translated =~ /RETURNING\s+id/i
-      @pool.with do |conn|
-        result = conn.exec_params(translated, params)
-        result.ntuples > 0 ? result[0]['id'].to_i : nil
-      end
-    else
-      # Legacy pattern: caller already ran execute(), now wants the id.
-      @pool.with do |conn|
-        result = conn.exec("SELECT lastval()")
-        result[0]['lastval'].to_i
-      end
+  #
+  # The sql argument is REQUIRED (Dec 5, 2026 audit): the previous no-arg
+  # "legacy" form ran `SELECT lastval()` on a possibly-DIFFERENT pooled
+  # connection than the INSERT - lastval() is per-session in PostgreSQL,
+  # so under concurrency it raised PG::Error or returned another
+  # sequence's value. A silent-wrong-answer API has no reason to exist.
+  def last_insert_row_id(sql, params = [])
+    sql, params = expand_array_params(sql, params)
+    translated = translate_sql(sql)
+    translated += ' RETURNING id' unless translated =~ /RETURNING\s+id/i
+    @pool.with do |conn|
+      result = conn.exec_params(translated, params)
+      result.ntuples > 0 ? result[0]['id'].to_i : nil
     end
   end
 
@@ -167,30 +165,23 @@ class DBWrapper
   #
   #   2. INSERT OR IGNORE INTO …    →  INSERT INTO … ON CONFLICT DO NOTHING
   #
-  #   3. INSERT OR REPLACE INTO …   →  INSERT INTO … ON CONFLICT DO UPDATE SET …
-  #      Parses the column list from the VALUES clause and generates
-  #      SET col = EXCLUDED.col for every column.
-  #
-  #   4. datetime('now', '-N unit') →  NOW() - INTERVAL 'N unit'  (SQLite → PG)
+  #   3. datetime('now', '-N unit') →  NOW() - INTERVAL 'N unit'  (SQLite → PG)
   #      Also handles datetime('now') → NOW()
   #
+  # (INSERT OR REPLACE translation was removed Dec 5, 2026 (audit Phase
+  # 2.3): zero callers anywhere, and the generated target-less
+  # ON CONFLICT DO UPDATE is invalid PostgreSQL anyway - PG requires a
+  # conflict target for DO UPDATE.)
   def translate_sql(sql)
     sql = sql.dup
 
     # Check flags BEFORE any substitution
     had_or_ignore  = sql =~ /INSERT\s+OR\s+IGNORE\s+INTO/i
-    had_or_replace = sql =~ /INSERT\s+OR\s+REPLACE\s+INTO/i
 
     # ── INSERT OR IGNORE → INSERT … ON CONFLICT DO NOTHING ───────────────
     if had_or_ignore
       sql.gsub!(/INSERT\s+OR\s+IGNORE\s+INTO/i, 'INSERT INTO')
       sql = append_on_conflict_do_nothing(sql) unless sql =~ /ON\s+CONFLICT/i
-    end
-
-    # ── INSERT OR REPLACE → INSERT … ON CONFLICT DO UPDATE SET … ─────────
-    if had_or_replace
-      sql.gsub!(/INSERT\s+OR\s+REPLACE\s+INTO/i, 'INSERT INTO')
-      sql = append_on_conflict_do_update(sql) unless sql =~ /ON\s+CONFLICT/i
     end
 
     # ── datetime('now', '-N unit') → NOW() - INTERVAL 'N unit' ──────────
@@ -287,20 +278,6 @@ class DBWrapper
   # Append "ON CONFLICT DO NOTHING" to an INSERT statement.
   def append_on_conflict_do_nothing(sql)
     sql.rstrip + ' ON CONFLICT DO NOTHING'
-  end
-
-  # Append "ON CONFLICT DO UPDATE SET col = EXCLUDED.col, …" by parsing the
-  # column list out of the INSERT INTO tbl (col1, col2, …) VALUES … statement.
-  def append_on_conflict_do_update(sql)
-    # Extract column list: INSERT INTO tbl (col1, col2, ...) VALUES
-    if sql =~ /INSERT\s+INTO\s+\w+\s*\(([^)]+)\)\s+VALUES/i
-      columns = $1.split(',').map(&:strip)
-      assignments = columns.map { |col| "#{col} = EXCLUDED.#{col}" }.join(', ')
-      sql.rstrip + " ON CONFLICT DO UPDATE SET #{assignments}"
-    else
-      # Fallback: can't parse columns, use DO NOTHING to avoid crash
-      sql.rstrip + ' ON CONFLICT DO NOTHING'
-    end
   end
 end
 

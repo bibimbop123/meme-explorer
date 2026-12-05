@@ -83,8 +83,7 @@ RSpec.describe EngagementService do
   describe 'subreddit preference tracking (Phase 1 personalization)' do
     def create_user(email)
       hashed = BCrypt::Password.create("testpass123")
-      DB.execute("INSERT INTO users (email, password_hash) VALUES (?, ?)", [email, hashed])
-      DB.last_insert_row_id
+      DB.last_insert_row_id("INSERT INTO users (email, password_hash) VALUES (?, ?)", [email, hashed])
     end
 
     it 'creates a preference row on a real like with a known subreddit' do
@@ -175,8 +174,7 @@ RSpec.describe EngagementService do
   describe '.track_skip (Phase 1 personalization - new capability)' do
     def create_user(email)
       hashed = BCrypt::Password.create("testpass123")
-      DB.execute("INSERT INTO users (email, password_hash) VALUES (?, ?)", [email, hashed])
-      DB.last_insert_row_id
+      DB.last_insert_row_id("INSERT INTO users (email, password_hash) VALUES (?, ?)", [email, hashed])
     end
 
     it 'decrements an existing preference_score by the skip penalty' do
@@ -236,6 +234,85 @@ RSpec.describe EngagementService do
       expect {
         EngagementService.track_skip(user_id: user_id, subreddit: nil, db: DB)
       }.not_to raise_error
+    end
+
+    # Dwell-time modulation (Phase 1's last un-wired signal): a sub-1.5s
+    # skip is a stronger "not interested" signal and doubles the penalty;
+    # a skip after >8s of lingering applies no preference penalty at all;
+    # implausible/missing dwell values fall back to the base -0.05. See
+    # EngagementService.track_skip's own comment for the rationale.
+    describe 'dwell_ms modulation' do
+      def seed_pref(user_id, subreddit, score)
+        DB.execute(
+          "INSERT INTO user_subreddit_preferences (user_id, subreddit, preference_score, times_liked) VALUES (?, ?, ?, ?)",
+          [user_id, subreddit, score, 1]
+        )
+      end
+
+      def pref_score(user_id, subreddit)
+        DB.execute(
+          "SELECT preference_score FROM user_subreddit_preferences WHERE user_id = ? AND subreddit = ?",
+          [user_id, subreddit]
+        ).first["preference_score"].to_f
+      end
+
+      it 'applies the doubled penalty for a very fast skip (< 1.5s dwell)' do
+        user_id = create_user("dwell_fast@example.com")
+        seed_pref(user_id, "funny", 1.5)
+
+        result = EngagementService.track_skip(user_id: user_id, subreddit: "funny", db: DB, dwell_ms: 800)
+
+        expect(result[:success]).to eq(true)
+        expect(pref_score(user_id, "funny")).to be_within(0.001).of(1.40)
+      end
+
+      it 'applies the base penalty for a mid-range dwell (1.5s-8s)' do
+        user_id = create_user("dwell_mid@example.com")
+        seed_pref(user_id, "funny", 1.5)
+
+        EngagementService.track_skip(user_id: user_id, subreddit: "funny", db: DB, dwell_ms: 4_000)
+
+        expect(pref_score(user_id, "funny")).to be_within(0.001).of(1.45)
+      end
+
+      it 'applies no preference penalty after a long dwell (> 8s), while still reporting the skip as tracked' do
+        user_id = create_user("dwell_long@example.com")
+        seed_pref(user_id, "funny", 1.5)
+
+        result = EngagementService.track_skip(user_id: user_id, subreddit: "funny", db: DB, dwell_ms: 12_000)
+
+        expect(result[:success]).to eq(true)
+        expect(result[:skipped]).to eq(true)
+        expect(pref_score(user_id, "funny")).to be_within(0.001).of(1.5)
+      end
+
+      it 'treats a nil dwell_ms as the base case (unchanged pre-dwell behavior)' do
+        user_id = create_user("dwell_nil@example.com")
+        seed_pref(user_id, "funny", 1.5)
+
+        EngagementService.track_skip(user_id: user_id, subreddit: "funny", db: DB, dwell_ms: nil)
+
+        expect(pref_score(user_id, "funny")).to be_within(0.001).of(1.45)
+      end
+
+      it 'falls back to the base penalty for implausible dwell values (negative, > 10 min, non-numeric)' do
+        [-100, 601_000, "fast"].each_with_index do |bad_dwell, i|
+          user_id = create_user("dwell_bad_#{i}@example.com")
+          seed_pref(user_id, "funny", 1.5)
+
+          EngagementService.track_skip(user_id: user_id, subreddit: "funny", db: DB, dwell_ms: bad_dwell)
+
+          expect(pref_score(user_id, "funny")).to be_within(0.001).of(1.45)
+        end
+      end
+
+      it 'never drives preference_score below the 0.1 floor, even with repeated fast skips' do
+        user_id = create_user("dwell_floor@example.com")
+
+        30.times { EngagementService.track_skip(user_id: user_id, subreddit: "boring", db: DB, dwell_ms: 300) }
+
+        expect(pref_score(user_id, "boring")).to eq(0.1)
+      end
     end
   end
 end

@@ -4,6 +4,23 @@ Thank you for your interest in contributing! This guide will help you get starte
 
 ---
 
+## 🗄️ SQL STYLE RULE (Dec 5, 2026 audit, Phase 4.1)
+
+**Write all NEW SQL with native PostgreSQL placeholders (`$1`, `$2`, ...)
+directly.** `DBWrapper` still accepts SQLite-style `?` placeholders and
+translates them per query, but that's a compatibility shim for old code —
+do not feed it. The layer dies by attrition; it will never be rewritten.
+
+```ruby
+# ✅ New code
+DB.execute("SELECT * FROM meme_stats WHERE url = $1", [url])
+
+# ❌ Legacy style (still works, but don't write new queries this way)
+DB.execute("SELECT * FROM meme_stats WHERE url = ?", [url])
+```
+
+---
+
 ## 🚀 QUICK START
 
 ### Prerequisites

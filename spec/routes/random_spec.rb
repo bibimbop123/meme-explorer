@@ -118,11 +118,10 @@ describe "Random Meme Routes" do
 
     def create_user(email, premium_status: nil, premium_current_period_end: nil)
       hashed = BCrypt::Password.create("testpass123")
-      DB.execute(
+      DB.last_insert_row_id(
         "INSERT INTO users (email, password_hash, premium_status, premium_current_period_end) VALUES (?, ?, ?, ?)",
         [email, hashed, premium_status || 'none', premium_current_period_end]
       )
-      DB.last_insert_row_id
     end
 
     it "shows no ad units for a genuinely premium user" do
@@ -205,6 +204,25 @@ describe "Random Meme Routes" do
       expect(last_response.body).not_to include('adsbygoogle')
     ensure
       ENV.delete('GOOGLE_ADSENSE_CLIENT')
+    end
+  end
+
+  describe "GET /similar.json - error response hygiene (Dec 5 audit, Phase 1.2)" do
+    it "never ships internal exception messages (SQL text, schema names) in a 500" do
+      # Force the route's rescue branch: stubbing the selector to raise a
+      # PG-flavored error proves the response strips exactly the kind of
+      # detail (table/column names) that used to leak via `message: e.message`.
+      allow(MemeExplorer::SimpleMemeSelector).to receive(:select).and_raise(
+        PG::Error.new('relation "secret_internal_table" does not exist')
+      )
+
+      get "/similar.json", { subreddit: "funny" }
+
+      expect(last_response.status).to eq(500)
+      body = JSON.parse(last_response.body)
+      expect(body["error"]).to eq("Internal server error")
+      expect(body).not_to have_key("message")
+      expect(last_response.body).not_to include("secret_internal_table")
     end
   end
 end

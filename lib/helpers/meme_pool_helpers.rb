@@ -84,6 +84,16 @@ module MemePoolHelpers
     end
   end
 
+  # STATUS (Dec 5, 2026): ORPHANED - no live route calls this. The real
+  # selection path all traffic hits is SimpleMemeSelector.select (called
+  # from /random, /random.json, /similar.json), which applies per-user
+  # subreddit preferences at selection time via
+  # subreddit_preferences_for(user_id). This method - and its caller
+  # get_time_based_pools below - are a second, fully-disconnected
+  # pool-level personalization system wired to navigate_meme_unified,
+  # which nothing calls (confirmed by grep). Kept deliberately per
+  # ROADMAP.md as a tested candidate for a future pool-level (not just
+  # selection-level) personalization pass; do not assume it's live.
   # Apply user preferences - boost preferred subreddits
   def apply_user_preferences(pool, user_id)
     user_prefs = DB.execute(

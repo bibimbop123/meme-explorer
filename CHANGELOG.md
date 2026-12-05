@@ -8,6 +8,57 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Dec 5, 2026 code-audit roadmap** (`docs/LINUS_AUDIT_ROADMAP_2026_12_05.md`):
+  four phases ordered by bug severity — real bugs → corpse deletion →
+  measure-gated performance → taste. Phases 1-2 shipped this session
+  (commits `390b208`, `28666fb`). Phase 3 is measure-gated: after these
+  commits deploy, collect a week of production `Server-Timing` /
+  `SelectionBenchmark` readings, then (a) verify `selection.p95_ms`
+  dropped from the pre-memoization 142ms baseline, and (b) only batch the
+  `viewer_engagement_state` lookups if the timings actually indict them.
+
+### Fixed
+- **`DB.last_insert_row_id` cross-connection race (audit Phase 1.1):** the
+  no-arg legacy form ran `SELECT lastval()` on a possibly-different pooled
+  connection than the INSERT — `lastval()` is per-session in PostgreSQL,
+  so under concurrency it raised `PG::Error` or returned another
+  sequence's value. Form deleted; all 11 callers converted to the
+  `sql + RETURNING id` form; new concurrency spec proves correct,
+  distinct ids across 8 simultaneous inserts.
+- **`/similar.json` 500 responses no longer leak internals (Phase 1.2):**
+  dropped `message: e.message` — PG error text contains SQL and schema
+  names. Full detail remains in AppLogger.
+- **Request-duration metric had 1-second resolution (Phase 1.3):** the
+  `app.rb` after-hook used `Time#to_i`, so `total_duration_ms` was always
+  a multiple of 1000. Now `Process.clock_gettime(CLOCK_MONOTONIC)`. Also
+  fixed `health_check_service` reading `METRICS[:avg_request_time_ms]`,
+  a key nothing ever wrote (endpoint reported `avg_response_time_ms: 0`
+  forever) — now computed from the real counters.
+
+### Removed
+- **Corpse deletion (audit Phase 2):** the per-request gamification
+  `begin/rescue` block (assigned nil to ivars no view reads), the
+  never-read `@seen_memes = []`, `config.ru`'s permanently-dead
+  `MemePoolRefreshWorker` startup branch (worker only exists in
+  `app/workers/archived/`), and `DBWrapper`'s `INSERT OR REPLACE`
+  translation (zero callers, and its target-less `ON CONFLICT DO UPDATE`
+  is invalid PostgreSQL anyway). Suite green with zero test changes —
+  the proof the code was dead.
+
+### Fixed (earlier this session, pre-roadmap)
+- **Dwell-time weighting** (`b8b3e81`): `EngagementService.track_skip`
+  accepts `dwell_ms:` and modulates the preference penalty (sub-1.5s
+  skip: -0.10; 1.5-8s: -0.05; >8s linger: no penalty).
+- **Selection-stage p95 optimization** (`f0c712d`): `SimpleMemeSelector`'s
+  `broken_urls_set` memoized in-process (60s TTL, busted on every
+  `report_broken_image` call) — it was a full `broken_images` scan on
+  every `/random` selection, and production `SelectionBenchmark` showed
+  `:selection` at 92% of p95 latency.
+- **Stored-XSS hardening** (`b8b3e81`): `views/category.erb`'s heading
+  now escapes `@category_name` (defense-in-depth; route whitelists
+  categories today).
+
+### Added (earlier, pre-audit)
 - **Self-Serve User Data Rights & Profile Controls** (`routes/profile_routes.rb`, `views/profile.erb`): `GET /profile/export.json` (downloadable JSON data portability export), `POST /profile/delete-account` (confirmed permanent account deletion with activity-log anonymization), `POST /profile/clear-history` (unseen feed history reset), `POST /profile/reset-preferences` (community boost reset), `POST /profile/unlike` (direct like removal on profile), `liked_q` search/pagination on **My Liked Memes**, and **Your Top Communities** powered by `user_subreddit_preferences`.
 - **Cross-Device & Guest-to-Account Continuity** (`lib/services/viewing_history_service.rb`, `lib/helpers/auth_helpers.rb`, `lib/services/simple_meme_selector.rb`): bidirectional `ViewingHistoryService.sync_account_history`, real-time cross-device seen-meme union in `SimpleMemeSelector.select`, guest-to-account migration of likes and subreddit preferences on login/signup/OAuth (`migrate_guest_activity`), within-session `session_prefs` boosting, crosspost title deduplication (`deduplicate_crossposts`), and first-impression freshness priority.
 - **Daily Top 10 Digest & Metrics Funnel** (`routes/trending_routes.rb`, `lib/services/trending_service.rb`, `lib/services/retention_service.rb`, `lib/services/metrics_report.rb`): `GET /api/v1/daily-digest` and the **🎯 Daily Top 10** tab on `/trending` (1 meme per humor-first community), 7-day `RetentionService.engagement_funnel`, `total_saves`, `save_rate`, per-subreddit `total_views` & `like_rate`, and `low_converting_subreddits` (`25+` views) on `/metrics`.

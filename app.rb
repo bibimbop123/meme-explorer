@@ -180,7 +180,6 @@ module MemeExplorer
   # Constants
   # -----------------------
   POPULAR_SUBREDDITS = YAML.load_file("data/subreddits.yml", aliases: true)["popular"]
-  ALL_POPULAR_SUBS = POPULAR_SUBREDDITS.sample(50)
     MEME_CACHE = CacheManager.new
     MEMES = YAML.load_file("data/memes.yml", aliases: true) rescue []
   # Thread-safe metrics using Concurrent::AtomicFixnum
@@ -204,7 +203,7 @@ METRICS = {
     end
     
     set :server, :puma
-    # Session is configured in config.ru via Rack::Session::Cookie
+    # Session is configured in config.ru via Rack::Session::Redis
     # (httponly, same_site: :lax, secure in production, SESSION_SECRET)
     # DO NOT add enable :sessions here — double session middleware breaks auth.
 
@@ -287,23 +286,13 @@ METRICS = {
   # Request Lifecycle
   # -----------------------
   before do
-    @start_time = Time.now
-    @seen_memes = []
-    
-    # GAMIFICATION: Disabled during Elon audit - features removed for simplicity
-    # Streak and level tracking removed along with GamificationHelpers
-    if session[:user_id]
-      begin
-        # Gamification features disabled
-        @streak_data = nil
-        @user_level = nil
-      rescue => e
-        AppLogger.error("⚠️ Gamification error: #{e.message}")
-        @streak_data = nil
-        @user_level = nil
-      end
-    end
-    
+    # Monotonic clock, not Time.now: wall-clock adjustments (NTP) would
+    # otherwise produce negative or inflated durations, and Time#to_i
+    # truncates to whole seconds - this metric previously reported
+    # "milliseconds" that were always a multiple of 1000 (Dec 5, 2026
+    # audit, Phase 1.3).
+    @start_monotonic = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
     # 🔥 ACTIVITY TRACKING: Track ALL visitors (not just logged-in users)
     # Skip tracking for static assets, API endpoints, and health checks
     unless request.path.start_with?('/css', '/js', '/images', '/videos', '/favicon', '/health', '/metrics.json')
@@ -333,10 +322,10 @@ METRICS = {
   end
 
   after do
-    # Defensively calculate duration - handle nil @start_time
+    # Defensively calculate duration - handle nil @start_monotonic
     begin
-      if @start_time.is_a?(Time) && Time.now.is_a?(Time)
-        duration = ((Time.now.to_i - @start_time.to_i) * 1000).round(2)
+      if @start_monotonic.is_a?(Float)
+        duration = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - @start_monotonic) * 1000).round(2)
       else
         duration = 0
       end

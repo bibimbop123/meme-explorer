@@ -1,4 +1,4 @@
-<h2><%= @category_name.capitalize %> Memes</h2>
+<h2><%= Rack::Utils.escape_html(@category_name.to_s.capitalize) %> Memes</h2>
 
 <% if @memes.empty? %>
   <p>No memes found in this category 😢</p>

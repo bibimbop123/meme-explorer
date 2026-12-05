@@ -38,6 +38,13 @@ end
 
 # Unified Navigation with Intelligent Pool + Spaced Repetition
 # Consolidates navigate_meme and navigate_meme_v3 into single optimized method
+#
+# STATUS (Dec 5, 2026): ORPHANED - nothing in the live app calls this
+# (confirmed by grep). Live /random traffic goes through
+# routes/random_meme.rb -> SimpleMemeSelector.select instead, which now
+# applies per-user subreddit preference weighting directly at selection
+# time. Kept per ROADMAP.md as a tested candidate for a future pool-level
+# personalization pass; treat as reference code, not active behavior.
 def navigate_meme_unified(direction: "next")
   user_id = session[:user_id]
   
@@ -348,6 +355,18 @@ def report_broken_image(url)
       "INSERT INTO broken_images (url, failure_count) VALUES (?, 1) ON CONFLICT(url) DO UPDATE SET failure_count = broken_images.failure_count + 1, last_failed_at = CURRENT_TIMESTAMP",
       [url]
     )
+    # SimpleMemeSelector.broken_urls_set memoizes the failure_count >= 2
+    # exclusion set for 60s (single-worker in-process cache); bust it on
+    # every report so a meme crossing the threshold is excluded from
+    # selection immediately rather than up to a minute later. Guarded:
+    # a bust failure must never break broken-image reporting itself.
+    if defined?(MemeExplorer::SimpleMemeSelector)
+      begin
+        MemeExplorer::SimpleMemeSelector.bust_broken_urls_cache!
+      rescue => bust_error
+        AppLogger.warn("broken-URLs cache bust failed: #{bust_error.message}")
+      end
+    end
   rescue => e
     AppLogger.error("Error tracking broken image: #{e.message}")
   end

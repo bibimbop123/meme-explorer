@@ -121,9 +121,17 @@ class HealthCheckService
     end
     
     def performance_metrics
+      # BUG FIX (Dec 5, 2026 audit, Phase 1.3): this read
+      # METRICS[:avg_request_time_ms] - a key NOTHING in the codebase ever
+      # writes (confirmed via grep), so the health endpoint reported
+      # avg_response_time_ms: 0 forever. The real, actually-accumulated
+      # counters are :total_requests and :total_duration_ms (written by
+      # app.rb's after hook); compute the average from those at read time.
+      total = (METRICS[:total_requests].value rescue 0).to_i
+      duration = (METRICS[:total_duration_ms].value rescue 0).to_i
       {
-        avg_response_time_ms: (METRICS[:avg_request_time_ms] rescue 0),
-        total_requests: (METRICS[:total_requests] rescue 0),
+        avg_response_time_ms: total.positive? ? (duration.to_f / total).round(2) : 0,
+        total_requests: total,
         thread_pool: thread_pool_status
       }
     end

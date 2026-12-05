@@ -207,8 +207,7 @@ RSpec.describe MemeExplorer::SimpleMemeSelector do
   describe 'personalization via user_subreddit_preferences (Phase 1)' do
     def create_user(email)
       hashed = BCrypt::Password.create("testpass123")
-      DB.execute("INSERT INTO users (email, password_hash) VALUES (?, ?)", [email, hashed])
-      DB.last_insert_row_id
+      DB.last_insert_row_id("INSERT INTO users (email, password_hash) VALUES (?, ?)", [email, hashed])
     end
 
     describe '#subreddit_preferences_for' do
@@ -374,6 +373,46 @@ RSpec.describe MemeExplorer::SimpleMemeSelector do
             recent_subreddits: %w[memes dankmemes]
           )['url']
         ).to eq('/novel_sub.jpg')
+      end
+    end
+
+    # broken_urls_set is memoized in-process for 60s (production
+    # SelectionBenchmark showed :selection dominating /random p95, and a
+    # full broken_images scan ran on every single selection). spec_helper
+    # busts the cache before each example for isolation.
+    describe '.broken_urls_set memoization' do
+      it 'queries the database only once across repeated calls within the TTL' do
+        described_class.bust_broken_urls_cache!
+        query_count = 0
+        allow(DB).to receive(:execute).and_wrap_original do |orig, *args|
+          query_count += 1 if args.first.to_s.include?('broken_images')
+          orig.call(*args)
+        end
+
+        2.times { described_class.send(:broken_urls_set) }
+
+        expect(query_count).to eq(1)
+      end
+
+      it 're-queries after .bust_broken_urls_cache! so a newly-reported broken meme is excluded immediately' do
+        pool = [
+          { 'url' => '/newly_broken.jpg', 'title' => 'Newly broken', 'subreddit' => 'memes', 'likes' => 100, 'views' => 500 },
+          { 'url' => '/still_healthy.jpg', 'title' => 'Still healthy', 'subreddit' => 'dankmemes', 'likes' => 5, 'views' => 20 }
+        ]
+
+        # Prime the memo with no broken rows: the broken candidate is servable.
+        described_class.bust_broken_urls_cache!
+        expect(described_class.select(pool, session_id, boost_fresh: false)['url']).to eq('/newly_broken.jpg')
+
+        # A report crosses the threshold and busts the cache (as
+        # report_broken_image does) - the very next selection must exclude it.
+        DB.execute(
+          "INSERT INTO broken_images (url, failure_count) VALUES (?, 2) ON CONFLICT(url) DO UPDATE SET failure_count = 2",
+          ['/newly_broken.jpg']
+        )
+        described_class.bust_broken_urls_cache!
+
+        expect(described_class.select(pool, session_id, boost_fresh: false)['url']).to eq('/still_healthy.jpg')
       end
     end
   end
