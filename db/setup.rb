@@ -165,30 +165,23 @@ class DBWrapper
   #
   #   2. INSERT OR IGNORE INTO …    →  INSERT INTO … ON CONFLICT DO NOTHING
   #
-  #   3. INSERT OR REPLACE INTO …   →  INSERT INTO … ON CONFLICT DO UPDATE SET …
-  #      Parses the column list from the VALUES clause and generates
-  #      SET col = EXCLUDED.col for every column.
-  #
-  #   4. datetime('now', '-N unit') →  NOW() - INTERVAL 'N unit'  (SQLite → PG)
+  #   3. datetime('now', '-N unit') →  NOW() - INTERVAL 'N unit'  (SQLite → PG)
   #      Also handles datetime('now') → NOW()
   #
+  # (INSERT OR REPLACE translation was removed Dec 5, 2026 (audit Phase
+  # 2.3): zero callers anywhere, and the generated target-less
+  # ON CONFLICT DO UPDATE is invalid PostgreSQL anyway - PG requires a
+  # conflict target for DO UPDATE.)
   def translate_sql(sql)
     sql = sql.dup
 
     # Check flags BEFORE any substitution
     had_or_ignore  = sql =~ /INSERT\s+OR\s+IGNORE\s+INTO/i
-    had_or_replace = sql =~ /INSERT\s+OR\s+REPLACE\s+INTO/i
 
     # ── INSERT OR IGNORE → INSERT … ON CONFLICT DO NOTHING ───────────────
     if had_or_ignore
       sql.gsub!(/INSERT\s+OR\s+IGNORE\s+INTO/i, 'INSERT INTO')
       sql = append_on_conflict_do_nothing(sql) unless sql =~ /ON\s+CONFLICT/i
-    end
-
-    # ── INSERT OR REPLACE → INSERT … ON CONFLICT DO UPDATE SET … ─────────
-    if had_or_replace
-      sql.gsub!(/INSERT\s+OR\s+REPLACE\s+INTO/i, 'INSERT INTO')
-      sql = append_on_conflict_do_update(sql) unless sql =~ /ON\s+CONFLICT/i
     end
 
     # ── datetime('now', '-N unit') → NOW() - INTERVAL 'N unit' ──────────
@@ -285,20 +278,6 @@ class DBWrapper
   # Append "ON CONFLICT DO NOTHING" to an INSERT statement.
   def append_on_conflict_do_nothing(sql)
     sql.rstrip + ' ON CONFLICT DO NOTHING'
-  end
-
-  # Append "ON CONFLICT DO UPDATE SET col = EXCLUDED.col, …" by parsing the
-  # column list out of the INSERT INTO tbl (col1, col2, …) VALUES … statement.
-  def append_on_conflict_do_update(sql)
-    # Extract column list: INSERT INTO tbl (col1, col2, ...) VALUES
-    if sql =~ /INSERT\s+INTO\s+\w+\s*\(([^)]+)\)\s+VALUES/i
-      columns = $1.split(',').map(&:strip)
-      assignments = columns.map { |col| "#{col} = EXCLUDED.#{col}" }.join(', ')
-      sql.rstrip + " ON CONFLICT DO UPDATE SET #{assignments}"
-    else
-      # Fallback: can't parse columns, use DO NOTHING to avoid crash
-      sql.rstrip + ' ON CONFLICT DO NOTHING'
-    end
   end
 end
 

@@ -59,22 +59,21 @@ Thread.new do
   Thread.current.name = 'startup-cache-warm'
   sleep 1 # Brief pause to let the app fully initialize
 
+  # NOTE (Dec 5, 2026 audit, Phase 2.2): a "trigger via Sidekiq" branch
+  # used to live here, guarded on defined?(MemePoolRefreshWorker) - that
+  # worker only exists in app/workers/archived/, so the guard was always
+  # false and the branch never ran once. Deleted; this MemePoolManager
+  # path is (and always was) the real startup warm.
   begin
-    if defined?(MemePoolRefreshWorker) && defined?(Sidekiq)
-      puts "🚀 [STARTUP] Triggering initial meme pool refresh via Sidekiq..."
-      MemePoolRefreshWorker.perform_async(true)
-      puts "✅ [STARTUP] Meme pool refresh job queued"
+    AppLogger.info("🚀 [STARTUP] Warming meme pool via MemePoolManager...")
+    result = MemePoolManager.get_pool
+    if result[:success]
+      AppLogger.info("✅ [STARTUP] Meme pool ready: #{result[:pool_size]} memes")
     else
-      puts "🚀 [STARTUP] Warming meme pool via MemePoolManager (no Sidekiq)..."
-      result = MemePoolManager.get_pool
-      if result[:success]
-        puts "✅ [STARTUP] Meme pool ready: #{result[:pool_size]} memes"
-      else
-        puts "⚠️  [STARTUP] Meme pool not ready yet (#{result[:error]}) — background bootstrap may still be running, will retry on first request"
-      end
+      AppLogger.warn("⚠️  [STARTUP] Meme pool not ready yet (#{result[:error]}) — background bootstrap may still be running, will retry on first request")
     end
   rescue => e
-    puts "❌ [STARTUP] Cache warm failed: #{e.message}"
+    AppLogger.error("❌ [STARTUP] Cache warm failed: #{e.message}")
   end
 end
 

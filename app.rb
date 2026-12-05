@@ -204,7 +204,7 @@ METRICS = {
     end
     
     set :server, :puma
-    # Session is configured in config.ru via Rack::Session::Cookie
+    # Session is configured in config.ru via Rack::Session::Redis
     # (httponly, same_site: :lax, secure in production, SESSION_SECRET)
     # DO NOT add enable :sessions here — double session middleware breaks auth.
 
@@ -293,21 +293,7 @@ METRICS = {
     # "milliseconds" that were always a multiple of 1000 (Dec 5, 2026
     # audit, Phase 1.3).
     @start_monotonic = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-    
-    # GAMIFICATION: Disabled during Elon audit - features removed for simplicity
-    # Streak and level tracking removed along with GamificationHelpers
-    if session[:user_id]
-      begin
-        # Gamification features disabled
-        @streak_data = nil
-        @user_level = nil
-      rescue => e
-        AppLogger.error("⚠️ Gamification error: #{e.message}")
-        @streak_data = nil
-        @user_level = nil
-      end
-    end
-    
+
     # 🔥 ACTIVITY TRACKING: Track ALL visitors (not just logged-in users)
     # Skip tracking for static assets, API endpoints, and health checks
     unless request.path.start_with?('/css', '/js', '/images', '/videos', '/favicon', '/health', '/metrics.json')
