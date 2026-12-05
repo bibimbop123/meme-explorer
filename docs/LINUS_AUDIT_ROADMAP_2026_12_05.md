@@ -1,5 +1,12 @@
 # Engineering Roadmap — December 5, 2026 Code Audit
 
+**STATUS (Dec 5, 2026, end of day):** ✅ Phase 1 shipped (`390b208`),
+✅ Phase 2 shipped (`28666fb`), ⏳ Phase 3 awaits production readings
+(measure-gated by design — see CHANGELOG.md Unreleased), ✅ Phase 4
+shipped (`99eb2a6` — 4.2 resolved by deletion: `ALL_POPULAR_SUBS` had
+zero callers; 4.1 codified as a CONTRIBUTING.md style rule). Full suite
+at every step: 1439 examples, 0 failures.
+
 **Source:** full read of the hot paths (`app.rb`, `config.ru`, `db/setup.rb`,
 `redis_service.rb`, `routes/random_meme.rb`, `simple_meme_selector.rb`,
 CSRF/session middleware) on commit `f0c712d`.
