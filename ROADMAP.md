@@ -11,6 +11,11 @@ below. The verified audit baseline is 56/100; future scores require evidence.
 The [UX Experience Roadmap](docs/UX_EXPERIENCE_ROADMAP.md) defines the user journeys,
 interaction priorities and acceptance criteria within that engineering release plan.
 
+Newest (Dec 5, 2026): the [Linus Audit Roadmap](docs/LINUS_AUDIT_ROADMAP_2026_12_05.md)
+— a code-audit-derived punch list (real bugs → corpse deletion → measure-gated
+performance → taste) that takes precedence for engineering time until its
+Phases 1-2 ship, since wrong-answer bugs outrank everything else.
+
 ---
 
 ## Historical strategy: The Thiel Test
