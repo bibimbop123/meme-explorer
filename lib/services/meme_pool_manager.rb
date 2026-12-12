@@ -140,10 +140,13 @@ class MemePoolManager
   BOOTSTRAP_QUICK_TIER_LIMITS = { tier_1: 5, tier_2: 3, tier_3: 2, tier_4: 1, tier_5: 1 }.freeze
   
   # Tier distribution for balanced variety
+  # Dec 12, 2026 taste rebalance ("still boring"): tier_1 was 60% of the pool
+  # and dominated by generic big subs - the feed was statistically guaranteed
+  # to feel samey. Shifted weight toward viral (tier_2) and niche (tier_3).
   TIER_DISTRIBUTION = {
-    tier_1: 0.60,  # 3,000 memes - Peak Humor & Relationships
-    tier_2: 0.20,  # 1,000 memes - Viral Humor
-    tier_3: 0.10,  # 500 memes - Specific Niches
+    tier_1: 0.45,  # 2,250 memes - Distinctive Humor (was Peak Humor, 60%)
+    tier_2: 0.30,  # 1,500 memes - Viral Humor (was 20%)
+    tier_3: 0.15,  # 750 memes - Specific Niches (was 10%)
     tier_4: 0.05,  # 250 memes - Visual Comedy
     tier_5: 0.05   # 250 memes - Wholesome
   }.freeze

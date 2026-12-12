@@ -2,7 +2,13 @@
 # Phase 1: 300+ subreddits for 10x variety
 # Updated: June 3, 2026
 
-# TIER 1: PEAK HUMOR & RELATIONSHIPS (60% priority) - ABSOLUTE BEST
+# TIER 1: DISTINCTIVE HUMOR (45% priority) - HIGH-TASTE CORE
+# Dec 12, 2026 taste rebalance ("still boring" feedback): the generic
+# big-sub normie content (funny, AdviceAnimals, Badfaketexts) moved DOWN to
+# tier_2; distinctive format/absurdist comedy (antimeme, bonehurtingjuice,
+# speedoflobsters, sbubby, starterpacks) promoted UP from tier_2. Tier_1 is
+# also no longer 60% of the pool - see TIER_DISTRIBUTION in
+# meme_pool_manager.rb.
 tier_1:
   # Core Meme Powerhouses
   - memes
@@ -11,17 +17,21 @@ tier_1:
   - meirl
   - 2meirl4meirl
   - ComedyHeaven
-  - funny
   - HolUp
   - cursedcomments
   - blursedimages
-  
+
   # Relationship & Dating Gold
   - relationship_memes
   - relationshipmemes
-  - AdviceAnimals
-  - Badfaketexts
-  
+
+  # Distinctive format & absurdist comedy (promoted Dec 12, 2026)
+  - antimeme
+  - bonehurtingjuice
+  - speedoflobsters
+  - sbubby
+  - starterpacks
+
   # NEW TIER 1 ADDITIONS (50+ subreddits)
   # Dec 12, 2026 dedupe/prune: removed duplicate AdviceAnimals, Eyebleach/aww
   # (canonical home is tier_5 wholesome), and dead subs trolling, PartyParrot,
@@ -38,7 +48,7 @@ tier_1:
   - AnimalsBeingJerks
   - likeus
 
-# TIER 2: VIRAL HUMOR (20% priority) - TRENDING CONTENT
+# TIER 2: VIRAL HUMOR (30% priority) - TRENDING CONTENT
 tier_2:
   - OkBuddyRetard
   - shitposting
@@ -50,18 +60,17 @@ tier_2:
   - Unexpected
   - yesyesyesyesno
   - nonononoyes
-  
+  # Generic big-sub content demoted from tier_1 (Dec 12, 2026 taste rebalance)
+  - funny
+  - AdviceAnimals
+  - Badfaketexts
+
   # NEW TIER 2 ADDITIONS (40+ subreddits)
   - reactiongifs
   - HighQualityGifs
   - BetterEveryLoop
   - youseeingthisshit
-  - starterpacks
   - boottoobig
-  - bonehurtingjuice
-  - antimeme
-  - speedoflobsters
-  - sbubby
   # Dec 12, 2026 dedupe/prune: removed ExpandDong (dead), comedyheaven,
   # okbuddyretard, ComedyCemetery (case-variant duplicates of tier_1/tier_2
   # entries above).

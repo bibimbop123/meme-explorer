@@ -395,9 +395,12 @@ RSpec.describe MemeExplorer::SimpleMemeSelector do
       end
 
       it 're-queries after .bust_broken_urls_cache! so a newly-reported broken meme is excluded immediately' do
+        # Engagement gap made extreme (Dec 12, 2026): weighted_sample is a
+        # real random draw, so the old 100-vs-5 likes fixture had ~18% flake
+        # rate on the first assertion. This fixture is ~0.06%.
         pool = [
-          { 'url' => '/newly_broken.jpg', 'title' => 'Newly broken', 'subreddit' => 'memes', 'likes' => 100, 'views' => 500 },
-          { 'url' => '/still_healthy.jpg', 'title' => 'Still healthy', 'subreddit' => 'dankmemes', 'likes' => 5, 'views' => 20 }
+          { 'url' => '/newly_broken.jpg', 'title' => 'Newly broken', 'subreddit' => 'memes', 'likes' => 10_000, 'views' => 500 },
+          { 'url' => '/still_healthy.jpg', 'title' => 'Still healthy', 'subreddit' => 'dankmemes', 'likes' => 0, 'views' => 0 }
         ]
 
         # Prime the memo with no broken rows: the broken candidate is servable.

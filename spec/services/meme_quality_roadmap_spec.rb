@@ -148,6 +148,32 @@ RSpec.describe 'Meme Quality Roadmap (Dec 12, 2026)' do
     end
   end
 
+  describe 'taste rebalance: exploration bonus (Dec 12, 2026)' do
+    it 'boosts subreddits outside the recent window' do
+      pool = [
+        { 'url' => '/seen.jpg', 'subreddit' => 'memes' },
+        { 'url' => '/novel.jpg', 'subreddit' => 'suspiciouslyspecific' }
+      ]
+      # Equal base scores; the novel community's 1.3x lift means a 0.6 draw
+      # still lands on it once the other community is in the recent window.
+      allow(MemeExplorer::SimpleMemeSelector).to receive(:rand).and_return(0.6)
+      picked = MemeExplorer::SimpleMemeSelector.send(:weighted_sample, pool, {},
+        last_subreddit: nil, recent_subreddits: ['memes'])
+      expect(picked['url']).to eq('/novel.jpg')
+    end
+
+    it 'is a uniform no-op when the recent window is empty' do
+      pool = [
+        { 'url' => '/first.jpg', 'subreddit' => 'memes' },
+        { 'url' => '/second.jpg', 'subreddit' => 'dankmemes' }
+      ]
+      allow(MemeExplorer::SimpleMemeSelector).to receive(:rand).and_return(0.4)
+      picked = MemeExplorer::SimpleMemeSelector.send(:weighted_sample, pool, {},
+        last_subreddit: nil, recent_subreddits: nil)
+      expect(picked['url']).to eq('/first.jpg')
+    end
+  end
+
   describe 'diminished subreddits in selection (Phase 3, item 15)' do
     it 'applies a 0.15 preference weight to diminished subreddits' do
       pool = [{ 'url' => '/a.jpg', 'subreddit' => 'memes', 'title' => 'a' },
