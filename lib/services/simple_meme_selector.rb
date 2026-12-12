@@ -166,6 +166,15 @@ module MemeExplorer
             user_prefs[key] = [user_prefs[key].to_f, bounded].max if bounded > 1.0
           end
         end
+        # Meme Quality Roadmap Phase 3, item 15: "Less of this" writes a
+        # negative preference (session[:diminished_subreddits] via
+        # POST /api/less-of-this). The session_prefs channel above only
+        # carries boosts (>1.0), so diminish arrives as its own option.
+        diminished = options[:diminished_subreddits] || options['diminished_subreddits']
+        Array(diminished).each do |sub|
+          key = sub.to_s.strip.downcase
+          user_prefs[key] = 0.15 unless key.empty?
+        end
         selected = weighted_sample(pool, user_prefs, last_subreddit: last_subreddit, recent_subreddits: recent_subreddits)
         selection_method = if selected && !user_prefs.empty?
                              'personalized_weighted_random'

@@ -33,7 +33,9 @@ module RedditMediaHelpers
       while attempts < max_attempts
         fetched = false
         begin
-          url = "https://www.reddit.com/r/#{subreddit}/top.json?t=week&limit=#{limit}"
+          # Fetch-window rotation (Meme Quality Roadmap Phase 2, item 11):
+          # weight toward t=day for freshness, keep some t=week supply.
+          url = "https://www.reddit.com/r/#{subreddit}/top.json?t=#{rand < 0.67 ? 'day' : 'week'}&limit=#{limit}"
           uri = URI(url)
           
           Net::HTTP.start(uri.host, uri.port, use_ssl: true, read_timeout: 15, open_timeout: 15) do |http|
@@ -55,6 +57,9 @@ module RedditMediaHelpers
               data["data"]["children"].each do |post|
                 post_data = post["data"]
                 next if post_data["is_video"] || post_data["is_self"] || !post_data["url"]
+                # Moderation gate (Meme Quality Roadmap Phase 0): never ingest
+                # adult/spoiler-flagged posts into the meme pool.
+                next if post_data["over_18"] || post_data["spoiler"]
 
                 image_url = extract_image_url(post_data)
                 next unless image_url && image_url.match?(/^https?:\/\//)
@@ -93,8 +98,12 @@ module RedditMediaHelpers
     return nil unless url
 
     # Always prefer i.redd.it, imgur, and other known image CDNs
-    # Most permissive: Accept any HTTPS URL that looks like an image
-    if url.match?(/^https:\/\/.*?\.(jpg|jpeg|png|gif|webp|gifv|mp4)(\?.*)?$/i)
+    # Most permissive: Accept any HTTPS URL that looks like an image.
+    # NOTE (Dec 12, 2026, Meme Quality Roadmap Phase 0): gifv/mp4 removed -
+    # they passed the image regex but are videos, leaking into the image
+    # pipeline and relying on frontend fallback chains. .gif stays (renders
+    # natively as an image everywhere).
+    if url.match?(/^https:\/\/.*?\.(jpg|jpeg|png|gif|webp)(\?.*)?$/i)
       return url
     end
 

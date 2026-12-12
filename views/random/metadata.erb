@@ -15,6 +15,14 @@
     <% valid_sub = @meme['subreddit'].to_s.downcase.match?(/\A[a-z0-9_]{1,32}\z/) %>
     <% if valid_sub %>
       <button type="button" class="more-from-sub-btn" data-action="similar-meme" data-subreddit="<%= Rack::Utils.escape_html(@meme['subreddit'].to_s.downcase) %>">More from r/<%= Rack::Utils.escape_html(@meme['subreddit'].to_s.downcase) %> →</button>
+      <%# Meme Quality Roadmap Phase 3, item 15: make personalization visible
+          and give a correction path that writes back to preferences. %>
+      <% sub_key = @meme['subreddit'].to_s.downcase %>
+      <% session_boost = (session[:liked_subreddits] || {})[sub_key].to_f %>
+      <span class="why-this-meme">
+        <% if session_boost > 1.0 %>· Boosted because you liked r/<%= Rack::Utils.escape_html(sub_key) %> before<% end %>
+        <button type="button" class="less-of-this-btn" data-action="less-of-this" data-subreddit="<%= Rack::Utils.escape_html(sub_key) %>" title="Show fewer memes from this community">Less of r/<%= Rack::Utils.escape_html(sub_key) %></button>
+      </span>
     <% end %>
     <% if rarity_data[:label] != 'Common' %>
       <span class="rarity-indicator rarity-<%= rarity_data[:label].downcase %>">

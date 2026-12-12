@@ -33,7 +33,9 @@ RSpec.describe 'Pool batch diagnostics' do
     allow(MemePoolManager).to receive(:fetch_from_tier).and_return([old, old])
     expect(MemePoolManager).to receive(:store_in_pool).with([old], expected_pool: [old]).and_return(1)
     result = MemePoolManager.send(:fetch_batch, size: 100, replacement_urls: [old['url']])
-    expect(result).to include(fetched: 10, validated: 10, fetched_unique: 1,
+    # Repost dedup (Phase 2, item 9) collapses the duplicate candidates across
+    # the whole batch before publication, so validated drops from 10 to 1.
+    expect(result).to include(fetched: 10, validated: 1, fetched_unique: 1,
       validated_unique: 1, previous_unique: 1, candidate_new_unique: 0,
       planned_unique: 1, stored: 1, replaced: 0, publication_succeeded: true)
   end

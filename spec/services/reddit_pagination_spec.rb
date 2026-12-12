@@ -2,6 +2,12 @@ require_relative '../spec_helper'
 require_relative '../../lib/services/reddit_fetcher_service'
 
 RSpec.describe 'Bounded Reddit listing pagination' do
+  # Pin the fetch-window rotation (Phase 2, item 11) to t=week so the stubbed
+  # URLs below match; rotation itself is covered in meme_quality_roadmap_spec.
+  before do
+    allow_any_instance_of(RedditFetcherService).to receive(:listing_window).and_return('week')
+  end
+
   [:static, :oauth].each do |strategy|
     [:timeout, :server_error, :malformed_json].each do |failure|
       it "retains first-page #{strategy} media after #{failure}" do

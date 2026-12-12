@@ -70,12 +70,21 @@ RSpec.describe 'Bootstrap inventory and cooldown' do
     expect(MemePoolManager.send(:bootstrap_pool)).to include(success: false, size: 0, memes: [], error: 'No memes passed validation')
   end
 
-  it 'keeps cold-start validation independent of the optional expensive pipeline' do
-    stub_const('QualityPipelineService', Class.new)
-    expect(QualityPipelineService).not_to receive(:passes_all_gates?)
+  it 'runs the cheap quality gates on cold-start content' do
+    # Changed Dec 12, 2026 (Meme Quality Roadmap Phase 0, item 4): bootstrap
+    # used to skip the pipeline "for speed", making the first pool the least
+    # vetted. The gates are metadata-only (no network), so bootstrap runs them.
+    expect(QualityPipelineService).to receive(:passes_all_gates?).with(meme).and_return(true)
     allow(fetcher).to receive(:fetch_memes).and_return([meme], [])
     allow(MemePoolManager).to receive(:store_in_pool).and_return(0)
     expect(MemePoolManager.send(:bootstrap_pool)).to include(success: true, memes: [meme])
+  end
+
+  it 'rejects pipeline-failing candidates on cold start' do
+    allow(QualityPipelineService).to receive(:passes_all_gates?).and_return(false)
+    allow(fetcher).to receive(:fetch_memes).and_return([meme], [])
+    expect(MemePoolManager).to receive(:store_in_pool).with([], expected_pool: anything).and_return(0)
+    expect(MemePoolManager.send(:bootstrap_pool)).to include(success: false, size: 0, memes: [])
   end
 
   it 'retains inventory that appeared while bootstrap fetched and prefers new duplicate snapshots' do

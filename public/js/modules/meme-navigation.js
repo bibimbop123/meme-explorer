@@ -61,6 +61,13 @@ export class MemeNavigation {
 
   bindTitleToggle() {
     document.querySelector('#meme-info')?.addEventListener('click', event => {
+      const less = event.target.closest?.('[data-action="less-of-this"]');
+      if (less) {
+        event.preventDefault();
+        const sub = less.dataset.subreddit;
+        if (sub && /^[a-z0-9_]{1,32}$/.test(sub)) this.diminishSubreddit(less, sub);
+        return;
+      }
       const similar = event.target.closest?.('[data-action="similar-meme"]');
       if (similar) {
         event.preventDefault();
@@ -72,6 +79,23 @@ export class MemeNavigation {
       event.preventDefault();
       this.toggleTitle();
     });
+  }
+
+  // Meme Quality Roadmap Phase 3, item 15: "Less of this" correction path.
+  async diminishSubreddit(button, subreddit) {
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      const response = await fetch('/api/less-of-this', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ subreddit })
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      button.textContent = `Less of r/${subreddit} ✓`;
+    } catch (_) {
+      button.disabled = false;
+    }
   }
 
   bindRecentMemes() {

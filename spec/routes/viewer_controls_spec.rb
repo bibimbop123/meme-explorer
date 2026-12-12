@@ -22,19 +22,31 @@ RSpec.describe 'Viewer control semantics' do
     ERB.new(File.read(File.expand_path('../../views/random/controls.erb', __dir__))).result(binding)
   end
 
+  # Like/Save moved to the viewer-navigation row in random.erb (Meme Quality
+  # Roadmap Phase 3, item 13); controls.erb now holds Share/Download only.
+  def viewer(liked:, saved:)
+    @liked = liked
+    @saved = saved
+    @likes = 12
+    template = File.read(File.expand_path('../../views/random.erb', __dir__))
+    nav = template[/<nav class="viewer-navigation".*?<\/nav>/m]
+    ERB.new(nav).result(binding)
+  end
+
   it 'renders explicit button types and stable accessible names' do
-    html = controls(liked: false, saved: false)
-    expect(html.scan('<button type="button"').length).to eq(4)
-    expect(html).to include('aria-label="Like this meme"', 'aria-label="Save this meme to favorites"',
-      'aria-label="Share this meme"', 'aria-label="Download this meme"')
-    expect(html).to include('</span> Like')
+    nav_html = viewer(liked: false, saved: false)
+    expect(nav_html.scan('<button type="button"').length).to eq(4)
+    expect(nav_html).to include('aria-label="Like this meme"', 'aria-label="Save this meme to favorites"')
+    expect(nav_html).to include('</span> Like')
+    controls_html = controls(liked: false, saved: false)
+    expect(controls_html.scan('<button type="button"').length).to eq(2)
+    expect(controls_html).to include('aria-label="Share this meme"', 'aria-label="Download this meme"')
   end
 
   it 'reflects initial toggle state and keeps Previous unavailable on first entry' do
-    html = controls(liked: true, saved: true)
-    expect(html.scan('aria-pressed="true"').length).to eq(2)
-    viewer = File.read(File.expand_path('../../views/random.erb', __dir__))
-    expect(viewer).to match(/id="prev-btn"[^>]*disabled/)
-    expect(controls(liked: false, saved: false).scan('aria-pressed="false"').length).to eq(2)
+    nav_html = viewer(liked: true, saved: true)
+    expect(nav_html.scan('aria-pressed="true"').length).to eq(2)
+    expect(viewer(liked: false, saved: false).scan('aria-pressed="false"').length).to eq(2)
+    expect(nav_html).to match(/id="prev-btn"[^>]*disabled/)
   end
 end

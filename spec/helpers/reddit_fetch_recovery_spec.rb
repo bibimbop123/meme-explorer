@@ -5,7 +5,12 @@ RSpec.describe 'Reddit helper fetching recovery' do
   let(:endpoint) { 'https://www.reddit.com/r/funny/top.json?t=week&limit=45' }
   let(:post) { { 'url' => 'https://i.redd.it/test.jpg', 'title' => 'Fetched meme', 'subreddit' => 'funny', 'ups' => 7, 'permalink' => '/r/funny/comments/abc123/test/' } }
 
-  before { allow(helper).to receive(:sleep) }
+  # Pin the fetch-window rotation (Phase 2, item 11) to t=week so the stubbed
+  # URLs below match; rotation itself is covered in meme_quality_roadmap_spec.
+  before do
+    allow(helper).to receive(:sleep)
+    allow(helper).to receive(:rand).and_return(0.99)
+  end
 
   def listing(posts)
     { 'data' => { 'children' => posts.map { |data| { 'data' => data } } } }.to_json
