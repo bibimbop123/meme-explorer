@@ -49,6 +49,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`views/index.erb`** (Phase 3, item 14): self-admitted dead code — no
   route ever rendered it; the homepage renders `views/random.erb`.
 
+## [Unreleased — round 4, Dec 12, 2026] — taste rebalance ("still boring")
+
+### Changed
+- **Tier membership rebalanced for taste:** the generic big-sub normie
+  content (`funny`, `AdviceAnimals`, `Badfaketexts`) demoted tier_1 →
+  tier_2; distinctive format/absurdist comedy (`antimeme`,
+  `bonehurtingjuice`, `speedoflobsters`, `sbubby`, `starterpacks`)
+  promoted tier_2 → tier_1. Tier_1 is now "Distinctive Humor", not
+  "Peak Humor & Relationships".
+- **Pool distribution rebalanced:** tier_1 60% → 45%, tier_2 20% → 30%,
+  tier_3 10% → 15% (tiers 4-5 unchanged). The feed was statistically
+  guaranteed to feel samey when three of every five memes came from the
+  most generic tier.
+- **Humor-first source list updated:** dropped `adviceanimals`; added
+  `comedynecrophilia`, `comedynecromancy`, `comedyhomicide`,
+  `suspiciouslyspecific`, `2meirl4meirl`, `blursed`, `boottoobig`.
+
+### Added
+- **Exploration bonus in selection:** subreddits outside the user's
+  recent-4 window get a 1.3× weight lift, so the feed keeps surfacing new
+  flavors instead of cycling the same few communities. Uniform (harmless
+  no-op) at session start. Stacks with the existing repeat downweights.
+
 ## [Unreleased — round 3, Dec 12, 2026] — roadmap complete
 
 ### Added

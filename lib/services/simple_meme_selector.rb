@@ -34,7 +34,10 @@ module MemeExplorer
   class SimpleMemeSelector
     # Owner-directed editorial pilot, not inferred humor/politics classification.
     # Selection-only: no provider budget changes, deletions or unseen bypass.
-    HUMOR_FIRST_SOURCES = %w[memes dankmemes me_irl meirl adviceanimals
+    # Dec 12, 2026 taste rebalance ("still boring"): dropped adviceanimals
+    # (generic big-sub content, also demoted to tier_2 in subreddits.yml);
+    # added distinctive format/absurdist comedy sources.
+    HUMOR_FIRST_SOURCES = %w[memes dankmemes me_irl meirl 2meirl4meirl
       wholesomememes starterpacks antimeme bonehurtingjuice programmerhumor
       prequelmemes lotrmemes animalsbeingderps reactiongifs highqualitygifs
       comedyheaven holup blursedimages bikinibottomtwitter historymemes
@@ -43,7 +46,9 @@ module MemeExplorer
       youseeingthisshit speedoflobsters sbubby shitposting okbuddyretard
       gamingmemes minecraftmemes crappydesign expectationvsreality
       photoshopbattles hmmm atbge redneckengineering whatcouldgowrong
-      instant_regret therewasanattempt eyebleach aww rarepuppers].freeze
+      instant_regret therewasanattempt eyebleach aww rarepuppers
+      comedynecrophilia comedynecromancy comedyhomicide suspiciouslyspecific
+      blursed boottoobig].freeze
     COMMENTARY_SOURCES = %w[whitepeopletwitter blackpeopletwitter murderedbywords
       clevercomebacks suicidebywords kamikazebywords genz antiwork
       aboringdystopia publicfreakout actualpublicfreakouts scottishpeopletwitter
@@ -347,6 +352,12 @@ module MemeExplorer
               score *= 0.3
             end
           end
+
+          # Dec 12, 2026 taste rebalance ("still boring"): exploration bonus.
+          # Communities outside the recent window get a mild lift so the feed
+          # keeps surfacing new flavors instead of cycling the same few subs.
+          # Uniform at session start (recent window empty) - a harmless no-op.
+          score *= 1.3 if !recent_subs.include?(source) && source != last_sub
 
           if has_alternative_sub && source == last_sub
             score *= 0.25
