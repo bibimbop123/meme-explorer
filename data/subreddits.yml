@@ -23,8 +23,10 @@ tier_1:
   - Badfaketexts
   
   # NEW TIER 1 ADDITIONS (50+ subreddits)
+  # Dec 12, 2026 dedupe/prune: removed duplicate AdviceAnimals, Eyebleach/aww
+  # (canonical home is tier_5 wholesome), and dead subs trolling, PartyParrot,
+  # thanosdidnothingwrong (locked/archived since 2018).
   - TrollXChromosomes
-  - trolling
   - BikiniBottomTwitter
   - HistoryMemes
   - trippinthroughtime
@@ -32,14 +34,9 @@ tier_1:
   - PrequelMemes
   - SequelMemes
   - lotrmemes
-  - thanosdidnothingwrong
   - marvelmemes
-  - AdviceAnimals
   - AnimalsBeingJerks
   - likeus
-  - PartyParrot
-  - Eyebleach
-  - aww
 
 # TIER 2: VIRAL HUMOR (20% priority) - TRENDING CONTENT
 tier_2:
@@ -65,11 +62,10 @@ tier_2:
   - antimeme
   - speedoflobsters
   - sbubby
-  - ExpandDong
-  - comedyheaven
-  - okbuddyretard
+  # Dec 12, 2026 dedupe/prune: removed ExpandDong (dead), comedyheaven,
+  # okbuddyretard, ComedyCemetery (case-variant duplicates of tier_1/tier_2
+  # entries above).
   - comedynecrophilia
-  - ComedyCemetery
   - ComedyNecromancy
   - comedyhomicide
   - fellowkids
@@ -88,18 +84,15 @@ tier_3:
   - suspiciouslyspecific
   
   # NEW TIER 3 ADDITIONS (30+ subreddits)
-  - coding
-  - badcode
-  - shittyprogramming
+  # Dec 12, 2026 (Roadmap Phase 1, item 7): non-meme subs moved to
+  # opt_in_non_meme below (coding, badcode, shittyprogramming, linuxmasterrace,
+  # MacOSBeta, consolemasterrace, TheOnion, atetheonion, savedyouaclick, WTF).
   - itsaunixsystem
   - css_irl
   - ProgrammerAnimemes
   - linuxmemes
-  - linuxmasterrace
   - windowsmemes
-  - MacOSBeta
   - pcmasterrace
-  - consolemasterrace
   - gaming
   - gamingmemes
   - Gamingcirclejerk
@@ -107,12 +100,8 @@ tier_3:
   - MinecraftMemes
   - teenagers
   - Millennials
-  - FellowKids
-  - TheOnion
-  - atetheonion
-  - savedyouaclick
-  - WTF
-  - hmmm
+  # Dec 12, 2026 dedupe: removed FellowKids (canonical in tier_2) and hmmm
+  # (canonical in tier_4 visual comedy).
   - hmm
 
 # TIER 4: VISUAL COMEDY (5% priority) - IMAGE-BASED HUMOR
@@ -125,31 +114,24 @@ tier_4:
   - CrappyDesign
   - mildlyinfuriating
   - oddlysatisfying
-  - Damnthatsinteresting
-  - interestingasfuck
-  
+
   # NEW TIER 4 ADDITIONS (20+ subreddits)
+  # Dec 12, 2026 (Roadmap Phase 1, item 7): non-meme subs moved to
+  # opt_in_non_meme below (FoodPorn, Damnthatsinteresting, interestingasfuck,
+  # Instagramreality, instagramvsreality, PhotoshopRequest, ANormalDayInRussia,
+  # PublicFreakout, ActualPublicFreakouts, JusticeServed).
   - ShittyFoodPorn
-  - FoodPorn
   - ExpectationVsReality
-  - Instagramreality
-  - instagramvsreality
-  - PhotoshopRequest
   - photoshopbattles
   - hmmm
   - blursed
   - cursedimages
   - blessedimages
   - ATBGE
-  - DiWHY
+  # Dec 12, 2026 dedupe: removed DiWHY (canonical in tier_2).
   - redneckengineering
   - techsupportmacgyver
   - ItHadToBeBrazil
-  - ANormalDayInRussia
-  - anormaldayinrussia
-  - PublicFreakout
-  - ActualPublicFreakouts
-  - JusticeServed
 
 # TIER 5: WHOLESOME BALANCE (5% priority) - PALATE CLEANSERS
 tier_5:
@@ -163,21 +145,17 @@ tier_5:
   - Catswithjobs
   
   # NEW TIER 5 ADDITIONS (15+ subreddits)
-  - cats
+  # Dec 12, 2026 (Roadmap Phase 1, item 7): generic pet-photo subs moved to
+  # opt_in_non_meme below (cats, dogs, dogpictures, corgi, germanshepherds,
+  # husky, pitbulls, babyrhinogifs). Quirky/personality animal content stays
+  # as the tier's wholesome palate-cleanser design intends.
   - CatsStandingUp
   - Catloaf
   - teefies
   - blep
   - mlem
-  - dogs
-  - dogpictures
-  - corgi
-  - germanshepherds
-  - husky
-  - pitbulls
   - happycowgifs
   - babyelephantgifs
-  - babyrhinogifs
 
 # Legacy compatibility - includes all tiers weighted by priority
 popular:
@@ -204,11 +182,9 @@ popular:
   - PrequelMemes
   - SequelMemes
   - lotrmemes
-  - thanosdidnothingwrong
   - marvelmemes
   - AnimalsBeingJerks
   - likeus
-  - PartyParrot
   
   # TIER 2: Viral Humor (20%)
   - OkBuddyRetard
@@ -231,7 +207,6 @@ popular:
   - antimeme
   - speedoflobsters
   - sbubby
-  - ExpandDong
   - comedynecrophilia
   - ComedyNecromancy
   - comedyhomicide
@@ -244,9 +219,6 @@ popular:
   - softwaregore
   - techsupportgore
   - suspiciouslyspecific
-  - coding
-  - badcode
-  - shittyprogramming
   - itsaunixsystem
   - css_irl
   - ProgrammerAnimemes
@@ -259,8 +231,6 @@ popular:
   - MinecraftMemes
   - teenagers
   - Millennials
-  - atetheonion
-  - WTF
   - hmmm
   
   # TIER 4: Visual Comedy (5%)
@@ -272,21 +242,14 @@ popular:
   - CrappyDesign
   - mildlyinfuriating
   - oddlysatisfying
-  - Damnthatsinteresting
-  - interestingasfuck
   - ShittyFoodPorn
-  - FoodPorn
   - ExpectationVsReality
-  - Instagramreality
   - photoshopbattles
   - blursed
   - cursedimages
   - blessedimages
   - ATBGE
   - redneckengineering
-  - ANormalDayInRussia
-  - PublicFreakout
-  - JusticeServed
   
   # TIER 5: Wholesome (5%)
   - Eyebleach
@@ -297,13 +260,45 @@ popular:
   - rarepuppers
   - Zoomies
   - Catswithjobs
-  - cats
   - CatsStandingUp
   - Catloaf
   - teefies
   - blep
-  - dogs
-  - corgi
-  - husky
   - happycowgifs
   - babyelephantgifs
+
+# OPT-IN NON-MEME CONTENT (Dec 12, 2026, Roadmap Phase 1, item 7)
+# These are photo/clip/headline communities, not meme communities. They used
+# to be mixed into the default tiers, so liking one taught personalization
+# the wrong lesson (a liked corgi pic boosted r/corgi, not humor). Removed
+# from the default fetch supply; kept here as a documented opt-in list for
+# future category expansion in discovery controls. Nothing fetches this key.
+opt_in_non_meme:
+  - coding
+  - badcode
+  - shittyprogramming
+  - linuxmasterrace
+  - MacOSBeta
+  - consolemasterrace
+  - TheOnion
+  - atetheonion
+  - savedyouaclick
+  - WTF
+  - FoodPorn
+  - Damnthatsinteresting
+  - interestingasfuck
+  - Instagramreality
+  - instagramvsreality
+  - PhotoshopRequest
+  - ANormalDayInRussia
+  - PublicFreakout
+  - ActualPublicFreakouts
+  - JusticeServed
+  - cats
+  - dogs
+  - dogpictures
+  - corgi
+  - germanshepherds
+  - husky
+  - pitbulls
+  - babyrhinogifs

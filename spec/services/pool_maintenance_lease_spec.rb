@@ -7,6 +7,9 @@ RSpec.describe 'Pool maintenance lease' do
   before do
     allow(RedisService).to receive(:get).with(MemePoolManager::BOOTSTRAP_COOLDOWN_KEY).and_return(nil)
     allow(MemePoolManager).to receive(:get_pool_size).and_return(100)
+    # Availability probing (Phase 2, item 10) is exercised separately in
+    # meme_quality_roadmap_spec; here we test lease behavior only.
+    allow(MemePoolManager).to receive(:probe_pool_availability!)
   end
 
   after do

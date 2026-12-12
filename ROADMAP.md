@@ -16,6 +16,12 @@ Newest (Dec 5, 2026): the [Linus Audit Roadmap](docs/LINUS_AUDIT_ROADMAP_2026_12
 performance → taste) that takes precedence for engineering time until its
 Phases 1-2 ship, since wrong-answer bugs outrank everything else.
 
+Also new (Dec 12, 2026): the
+[Meme Quality & UX Roadmap](docs/MEME_QUALITY_UX_ROADMAP_2026_12_12.md)
+— derived from a code-read critique of what actually enters the meme pool and
+what the viewer experience optimizes for. Sequenced safety gates → supply
+hygiene → freshness → viewer UX, layered underneath/after the Linus punch list.
+
 ---
 
 ## Historical strategy: The Thiel Test

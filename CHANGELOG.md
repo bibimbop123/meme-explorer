@@ -8,6 +8,103 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Meme quality pipeline implemented** (Meme Quality Roadmap Phase 0,
+  `docs/MEME_QUALITY_UX_ROADMAP_2026_12_12.md`): `QualityPipelineService`
+  was referenced by `MemePoolManager#quality_filter` since mid-2026 but
+  never existed, so `pipeline_enabled` was permanently false and every
+  structurally-valid post entered the pool. New
+  `lib/services/quality_pipeline_service.rb` gates on explicit negative
+  signals only: `over_18`/`spoiler` flags, known width < 250px, known
+  likes < 10. Missing metadata never rejects (legacy/fixture records keep
+  passing). Full suite: 1463 examples, 0 failures.
+- **NSFW/moderation gate at fetch time** (Phase 0, item 1): both fetch
+  paths (`RedditMediaHelpers#fetch_reddit_memes`, `RedditFetcherService`)
+  now skip `over_18` and `spoiler` posts before ingestion. Previously
+  `over_18` was never checked anywhere despite sourcing from `WTF`,
+  `cursedimages`, `PublicFreakout`, etc.
+- **Subreddit universe guardrail spec** (Phase 1, items 5-6):
+  `spec/config/subreddits_spec.rb` asserts case-insensitive uniqueness
+  within/across tiers, `popular ⊆ tiers`, and exclusion of known-dead subs.
+
+### Fixed
+- **Video/image misclassification** (Phase 0, item 3): `gifv`/`mp4` URLs
+  no longer pass the image regex in `extract_image_url` — they leaked
+  videos into the image pipeline and relied on frontend fallback chains.
+- **Bootstrap now runs the quality gates** (Phase 0, item 4): cold start
+  previously skipped the filter "for speed", making the first pool the
+  least vetted. The gates are metadata-only (no network), so bootstrap
+  runs the full `quality_filter`.
+- **Subreddit list deduped and pruned** (Phase 1, items 5-6): removed
+  case-variant/cross-tier duplicates (`comedyheaven`, `okbuddyretard`,
+  `ComedyCemetery`, `hmmm`, `DiWHY`, `FellowKids`, `Eyebleach`/`aww` in
+  tier_1, duplicate `AdviceAnimals`, `anormaldayinrussia`) that silently
+  double-weighted sampling, and dead/archived subs (`thanosdidnothingwrong`
+  — locked since 2018, `trolling`, `PartyParrot`, `ExpandDong`).
+- **"Trending" means something again** (Phase 1, item 8): the old
+  `likes >= 50 || upvote_ratio >= 0.8` rule classified nearly every
+  top?t=week post as trending. `categorize_by_tier` now uses top-decile
+  engagement within the fetch batch (500-like floor for small batches).
+
+### Removed
+- **`views/index.erb`** (Phase 3, item 14): self-admitted dead code — no
+  route ever rendered it; the homepage renders `views/random.erb`.
+
+## [Unreleased — round 3, Dec 12, 2026] — roadmap complete
+
+### Added
+- **Repost detection** (Phase 2, item 9): pool dedup was exact-URL only, so
+  the same meme re-uploaded to a different CDN URL re-entered the pool.
+  `MemePoolManager.dedupe_reposts` now also collapses duplicate
+  `reddit_post_id`s and identical normalized titles (length-gated ≥ 12 chars
+  so generic titles like "me irl" don't false-positive), keeping the
+  highest-engagement copy. Full perceptual hashing documented as needing an
+  image-decode dependency the Gemfile doesn't have. Wired into both
+  `fetch_batch` and bootstrap; structured log when reposts are removed.
+- **"Why this meme" + "Less of this"** (Phase 3, item 15): the viewer
+  metadata now shows when a meme was boosted by your session likes, with a
+  "Less of r/X" button that posts to the new `POST /api/less-of-this`.
+  Guests get a session-level diminish (0.15× selection weight via
+  `SimpleMemeSelector`'s new `:diminished_subreddits` option); signed-in
+  users also get their persisted `preference_score` decayed by 0.5 (floor
+  0.1). A diminish cancels any earlier session boost for that sub, and
+  `/profile/reset-preferences` clears the diminished list too. Reads
+  `rack.input` directly because Sinatra's `request.body` calls `rewind`,
+  which Rack::Lint's InputWrapper (dev rackup) doesn't implement — caught
+  by the live smoke test, not the suite (rack-test has no lint wrapper).
+
+### Changed
+- **Ads moved off the viewer flanks** (Phase 3, item 12): the left/right ad
+  columns that competed with the meme at the moment of the joke are gone;
+  a single horizontal unit renders below the fold (still gated by
+  `ad_placeholder_preview? && should_show_ads?`).
+
+## [Unreleased — round 2, Dec 12, 2026]
+
+### Added
+- **Pool availability probe** (Phase 2, item 10): `maintain_pool!` now
+  HEAD-probes a random sample (20 entries, 8 threads, 4s timeouts) of the
+  pool before deciding what to fetch, retiring only definitive failures
+  (403/404/410); timeouts and 5xx are "unknown" and kept. Users were
+  previously the broken-image detection mechanism. Structured outcome
+  logged as `[PoolManager] Availability probe outcome`.
+- **Fetch-window rotation** (Phase 2, item 11): listings were always
+  fetched `top?t=week`, so "fresh" content was a week old by construction.
+  Both fetchers now rotate per subreddit, weighted 2/3 `t=day` + 1/3
+  `t=week`.
+- **Opt-in non-meme list** (Phase 1, item 7): 28 non-meme communities
+  (`coding`, `FoodPorn`, `interestingasfuck`, `PublicFreakout`, `cats`,
+  `dogs`, `corgi`, `WTF`, `TheOnion`, …) moved out of the default tiers
+  and `popular` into a documented `opt_in_non_meme` YAML key that nothing
+  fetches. Liking a pet pic no longer teaches personalization that memes
+  = pet photos. Guardrail spec asserts the split stays clean.
+
+### Changed
+- **Like/Save promoted to the primary viewer nav** (Phase 3, item 13):
+  they now sit between Previous and Next in `random.erb`'s top nav row
+  instead of a below-the-fold controls partial (Share/Download remain
+  there). IDs unchanged so `meme-interactions.js` bindings and the
+  existing `L`/`S` keyboard shortcuts (now advertised in button titles)
+  keep working.
 - **Dec 5, 2026 code-audit roadmap** (`docs/LINUS_AUDIT_ROADMAP_2026_12_05.md`):
   four phases ordered by bug severity — real bugs → corpse deletion →
   measure-gated performance → taste. Phases 1-2 shipped this session

@@ -312,6 +312,7 @@ module Routes
         require_auth!
         MemeExplorer::App::DB.execute('DELETE FROM user_subreddit_preferences WHERE user_id = ?', [current_user_id])
         session.delete(:liked_subreddits)
+        session.delete(:diminished_subreddits)
         session[:preferences_reset_notice] = true
         redirect "/profile", 303
       end

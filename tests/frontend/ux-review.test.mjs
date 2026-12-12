@@ -60,7 +60,10 @@ test('feed navigation precedes tall media and has unique control IDs', async () 
   }
   const css = await read('public/css/viewer-controls.css');
   assert.match(css, /\.viewer-navigation \{[^}]*position: sticky;[^}]*top: 0;/);
-  assert.match(controls, /Save to favorites/);
+  // Meme Quality Roadmap Phase 3, item 13: Like/Save live in the top nav row
+  // (parity with Next); controls.erb keeps Share/Download.
+  assert.match(viewer, /aria-label="Like this meme"/);
+  assert.match(viewer, /aria-label="Save this meme to favorites"/);
   assert.match(controls, />Download</);
 });
 

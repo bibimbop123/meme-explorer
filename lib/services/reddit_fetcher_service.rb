@@ -60,6 +60,14 @@ class RedditFetcherService
 
   private
 
+  # Fetch-window rotation (Meme Quality Roadmap Phase 2, item 11): fetching
+  # only top?t=week meant the pool churned slowly and "fresh" content was a
+  # week old by construction. Weight toward t=day for freshness while keeping
+  # some t=week for proven supply. Chosen per subreddit per fetch.
+  def listing_window
+    %w[day day week].sample
+  end
+
   # OAuth-authenticated fetch (preferred, higher rate limits)
   def fetch_with_oauth(subreddits, limit)
     unless @access_token.is_a?(String) && !@access_token.strip.empty?
@@ -73,7 +81,7 @@ class RedditFetcherService
       after = nil
       (@page_limit || 1).times do
         begin
-          url = "https://oauth.reddit.com/r/#{subreddit}/top?t=week&limit=#{limit}"
+          url = "https://oauth.reddit.com/r/#{subreddit}/top?t=#{listing_window}&limit=#{limit}"
 
           url += "&after=#{URI.encode_www_form_component(after)}" if after
           @outcomes[:requests] += 1
@@ -121,7 +129,7 @@ class RedditFetcherService
       after = nil
       (@page_limit || 1).times do
         begin
-          url = "https://www.reddit.com/r/#{subreddit}/top.json?t=week&limit=#{limit}"
+          url = "https://www.reddit.com/r/#{subreddit}/top.json?t=#{listing_window}&limit=#{limit}"
           url += "&after=#{URI.encode_www_form_component(after)}" if after
           uri = URI(url)
           @outcomes[:requests] += 1
@@ -183,6 +191,9 @@ class RedditFetcherService
       post_data = post["data"]
       next unless post_data
       next if post_data["is_self"] # Skip text posts
+      # Moderation gate (Meme Quality Roadmap Phase 0): never ingest
+      # adult/spoiler-flagged posts into the meme pool.
+      next if post_data["over_18"] || post_data["spoiler"]
       resolved = RedditMediaResolver.resolve(post_data)
       next unless resolved
       post_data = post_data.merge(resolved)

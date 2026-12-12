@@ -5,7 +5,7 @@
 require 'concurrent'
 require_relative 'reddit_fetcher_service'
 # require_relative 'turbocharged_reddit_fetcher'  # Deleted during service cleanup - use reddit_fetcher_service instead
-# require_relative 'quality_pipeline_service'  # Removed during Elon audit - file not found
+require_relative 'quality_pipeline_service'
 require_relative 'redis_service'
 require_relative '../security/media_url'
 require 'yaml'
@@ -172,7 +172,13 @@ class MemePoolManager
       end
 
       current_size = get_pool_size
-      
+
+      # Retire broken-image URLs before deciding what to fetch, so dead
+      # inventory counts against the refill need (Meme Quality Roadmap
+      # Phase 2, item 10). Bounded: sampled, threaded, short timeouts.
+      probe_pool_availability!
+      current_size = get_pool_size
+
       outcome = if current_size < MIN_POOL_SIZE
         AppLogger.warn("⚠️  [PoolManager] Pool below minimum (#{current_size} < #{MIN_POOL_SIZE})")
         fetch_batch(size: 1000, priority: :high)
@@ -404,8 +410,11 @@ class MemePoolManager
       remaining_memes = remaining_subs.empty? ? [] : fetcher.fetch_memes(remaining_subs, limit: 20)
       memes = test_memes + remaining_memes
 
-      # SKIP quality filter on bootstrap for speed (basic validation only)
-      validated = memes.select { |m| basic_candidate_valid?(m) }.uniq { |m| m['url'] }
+      # Dec 12, 2026 (Meme Quality Roadmap Phase 0): bootstrap previously
+      # skipped the quality filter "for speed", making the cold-start pool the
+      # least vetted. The gates in QualityPipelineService are cheap metadata
+      # checks (no network), so bootstrap runs the full filter now.
+      validated = dedupe_reposts(quality_filter(memes)).uniq { |m| m['url'] }
       # Maintenance/another bootstrap may have populated the pool while HTTP was
       # in flight. Retain its unique inventory rather than replace it with this
       # small cold-start batch. This read/merge is not concurrent-write fencing.
@@ -519,8 +528,9 @@ class MemePoolManager
       end
       AppLogger.info("📦 [PoolManager] Fetched #{all_memes.size} memes total")
       
-      # Apply quality pipeline
-      validated_memes = quality_filter(all_memes)
+      # Apply quality pipeline, then collapse reposts (same post id or same
+      # normalized title at a different CDN URL - Phase 2, item 9).
+      validated_memes = dedupe_reposts(quality_filter(all_memes))
       AppLogger.info("✅ [PoolManager] #{validated_memes.size} memes passed quality filter")
       
       # Store in pool
@@ -709,22 +719,34 @@ def categorize_by_tier(memes)
   
   categorized = { fresh: [], trending: [], surprise: [], diverse: [], random: [] }
   tier_map = load_subreddit_tier_map
-  
+
+  # Dec 12, 2026 (Meme Quality Roadmap Phase 1, item 8): the old rule
+  # `likes >= 50 || upvote_ratio >= 0.8` classified nearly every top?t=week
+  # post from a large sub as trending, so the trending pool ~= the entire
+  # pool. Trending now means top-decile engagement within this batch.
+  batch_likes = memes.filter_map { |m| m['likes'] if m['likes'].is_a?(Numeric) && m['likes'] > 0 }
+  trending_floor = if batch_likes.size >= 10
+                     batch_likes.sort[(batch_likes.size * 0.9).floor]
+                   else
+                     # Small batches: fall back to a real engagement bar so
+                     # "trending" still means something.
+                     500
+                   end
+
   memes.each do |meme|
     subreddit = meme["subreddit"]&.downcase
     next unless subreddit
-    
+
     tier = tier_map[subreddit] || 5
     likes = meme['likes'].to_i
-    upvote_ratio = meme['upvote_ratio'].to_f || 0.5
-    
+
     # Fresh: Tier 1 (Peak humor, relationships)
     if tier == 1
       categorized[:fresh] << meme
     end
-    
-    # Trending: High engagement from any tier
-    if likes >= 50 || upvote_ratio >= 0.8
+
+    # Trending: top-decile engagement within this fetch batch
+    if likes >= trending_floor
       categorized[:trending] << meme
     end
     
@@ -909,6 +931,104 @@ end
       []
     end
     
+    # Availability probe (Meme Quality Roadmap Phase 2, item 10): validation
+    # at ingestion is URL-shape only, so broken images used to be discovered
+    # by users. Sample the pool during maintenance, HEAD-probe in bounded
+    # threads, and retire only definitive failures (403/404/410); timeouts
+    # and 5xx are "unknown" and the entry is kept.
+    AVAILABILITY_PROBE_SAMPLE = 20
+    AVAILABILITY_PROBE_THREADS = 8
+    AVAILABILITY_PROBE_TIMEOUT = 4
+    AVAILABILITY_DEAD_CODES = [403, 404, 410].freeze
+
+    def probe_pool_availability!(sample_size: AVAILABILITY_PROBE_SAMPLE)
+      remote = get_current_pool.select do |m|
+        m.is_a?(Hash) && m['url'].is_a?(String) && m['url'].start_with?('http')
+      end
+      return { probed: 0, retired: 0, unknown: 0 } if remote.empty?
+
+      sample = remote.sample([sample_size, remote.size].min)
+      queue = Queue.new
+      sample.each { |m| queue << m }
+      results = Concurrent::Array.new
+      [AVAILABILITY_PROBE_THREADS, sample.size].min.times.map do
+        Thread.new do
+          loop do
+            meme = begin
+              queue.pop(true)
+            rescue ThreadError
+              nil
+            end
+            break unless meme
+
+            results << [meme['url'], probe_url_status(meme['url'])]
+          end
+        end
+      end.each(&:join)
+
+      dead = results.select { |_, status| status == :dead }.map(&:first)
+      retired = dead.empty? ? 0 : remove_from_pool(dead)
+      outcome = { probed: sample.size, retired: retired,
+                  unknown: results.count { |_, status| status == :unknown } }
+      AppLogger.info('[PoolManager] Availability probe outcome', **outcome)
+      outcome
+    rescue => e
+      log_error('Availability probe error', e)
+      { probed: 0, retired: 0, unknown: 0, error: true }
+    end
+
+    def probe_url_status(url)
+      uri = URI.parse(url)
+      return :unknown unless uri.is_a?(URI::HTTP)
+
+      request_uri = uri.request_uri
+      code = Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == 'https',
+                             read_timeout: AVAILABILITY_PROBE_TIMEOUT,
+                             open_timeout: AVAILABILITY_PROBE_TIMEOUT) do |http|
+        http.request(Net::HTTP::Head.new(request_uri.empty? ? '/' : request_uri)).code.to_i
+      end
+      return :alive if (200..399).cover?(code)
+      return :dead if AVAILABILITY_DEAD_CODES.include?(code)
+
+      :unknown
+    rescue StandardError
+      :unknown
+    end
+
+    # Repost detection (Meme Quality Roadmap Phase 2, item 9): pool dedup was
+    # exact-URL only, so the same meme re-uploaded to a different CDN URL
+    # re-entered the pool. Full perceptual hashing needs an image-download +
+    # decode pipeline (no image gems in the Gemfile); this dependency-free
+    # variant collapses the common repost shapes: same Reddit post id and
+    # same normalized title (length-gated so generic titles like "me irl"
+    # don't false-positive). Keeps the highest-engagement copy.
+    MIN_REPOST_TITLE_LENGTH = 12
+
+    def dedupe_reposts(memes)
+      return [] if memes.empty?
+
+      # uniq by post id only among memes that carry one - otherwise every
+      # id-less meme would collapse to a single entry (they all share nil).
+      by_url = memes.uniq { |m| m['url'] }
+      with_id, without_id = by_url.partition { |m| m['reddit_post_id'] }
+      candidates = without_id + with_id.uniq { |m| m['reddit_post_id'] }
+      titled, untitled = candidates.partition { |m| normalize_repost_title(m['title']) }
+      kept_titles = titled
+                    .group_by { |m| normalize_repost_title(m['title']) }
+                    .map { |_, group| group.max_by { |m| m['likes'].to_i } }
+      kept = untitled + kept_titles
+      removed = candidates.size - kept.size
+      if removed > 0
+        AppLogger.info('[PoolManager] Repost dedup outcome', input: memes.size, kept: kept.size, reposts_removed: removed)
+      end
+      kept
+    end
+
+    def normalize_repost_title(title)
+      normalized = title.to_s.downcase.gsub(/[^a-z0-9 ]/i, ' ').gsub(/\s+/, ' ').strip
+      normalized.length >= MIN_REPOST_TITLE_LENGTH ? normalized : nil
+    end
+
     # Remove memes from pool by URL
     def remove_from_pool(urls)
       return 0 if urls.empty?

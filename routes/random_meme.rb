@@ -70,7 +70,8 @@ module Routes
             user_id: user_id,
             last_subreddit: session[:last_subreddit],
             recent_subreddits: session[:recent_subreddits],
-            session_prefs: session[:liked_subreddits]
+            session_prefs: session[:liked_subreddits],
+            diminished_subreddits: session[:diminished_subreddits]
           }
           opts[:defer_mark] = true if defer_mark
           opts
@@ -295,6 +296,43 @@ module Routes
           MemeExplorer::ViewingHistoryService.mark_seen("user:#{current_user_id}", url) if current_user_id
         end
         { marked: known }.to_json
+      end
+
+      # Meme Quality Roadmap Phase 3, item 15: "Less of this" correction path
+      # from the viewer metadata. Guests get a session-level diminish (read by
+      # SimpleMemeSelector via :diminished_subreddits); signed-in users also
+      # get their persisted preference_score decayed so it survives logout.
+      app.post '/api/less-of-this' do
+        content_type :json
+
+        begin
+          # Read rack.input directly: Sinatra's request.body calls rewind,
+          # which Rack::Lint's InputWrapper (dev rackup) doesn't implement.
+          data = JSON.parse(request.env['rack.input'].read)
+          halt 400, { error: 'JSON object required' }.to_json unless data.is_a?(Hash)
+        rescue JSON::ParserError
+          halt 400, { error: 'Invalid JSON' }.to_json
+        end
+
+        subreddit = data['subreddit'].to_s.strip.downcase
+        halt 400, { error: 'Invalid subreddit' }.to_json unless subreddit.match?(/\A[a-z0-9_]{1,32}\z/)
+
+        session[:diminished_subreddits] = (Array(session[:diminished_subreddits]) + [subreddit]).uniq.last(50)
+        # A fresh "less of this" cancels any earlier session boost for the sub.
+        session[:liked_subreddits]&.delete(subreddit)
+
+        if current_user_id
+          begin
+            MemeExplorer::App::DB.execute(
+              'UPDATE user_subreddit_preferences SET preference_score = MAX(preference_score - 0.5, 0.1), last_updated = CURRENT_TIMESTAMP WHERE user_id = ? AND subreddit = ?',
+              [current_user_id, subreddit]
+            )
+          rescue => e
+            AppLogger.warn("[LessOfThis] preference decay failed: #{e.message}") if defined?(AppLogger)
+          end
+        end
+
+        { diminished: subreddit }.to_json
       end
 
       # Render random meme page
